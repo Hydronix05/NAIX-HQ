@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],finance:["Financial Management","Private internal budgets, income, expenses and transaction records."],administration:["HQ Administration","Membership approvals, workspace settings and administrative audit history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],finance:["Financial Management","Private internal budgets, income, expenses and transaction records."],administration:["HQ Administration","Membership approvals, workspace settings and administrative audit history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."],organization:["Organizational Tools","Departments, team structure, meetings and shared events."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="administration"&&!isHQAdmin())page="overview";if(page==="finance"&&!isFinanceAdmin())page="overview";document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="finance")loadFinance();if(page==="administration")loadHQAdministration();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="administration"&&!isHQAdmin())page="overview";if(page==="finance"&&!isFinanceAdmin())page="overview";document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="finance")loadFinance();if(page==="administration")loadHQAdministration();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();if(page==="organization")loadOrganization();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -870,6 +870,118 @@ $("#notification-mark-all").addEventListener("click",async()=>{
  if(r.error){button.disabled=false;feedback(dashboardFeedback,r.error.message,"error");return;}
  await loadNotifications();
 });
+
+
+let organizationDepartments=[];
+let organizationEvents=[];
+let organizationMembers=[];
+function organizationAdmin(){return isHQAdmin();}
+function orgDate(value){return value?new Intl.DateTimeFormat("en-BD",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Dhaka"}).format(new Date(value)):"—";}
+function orgOption(select,label,value){select.add(new Option(label,value));}
+async function loadOrganization(){
+ const deptBox=$("#organization-departments"),eventBox=$("#organization-events");
+ replace(deptBox,[el("p","empty-state","Loading departments…")]);replace(eventBox,[el("p","empty-state","Loading events…")]);
+ $("#department-create-form").hidden=!organizationAdmin();
+ const [deps, memberships, profiles, events, attendees]=await Promise.all([
+  supabase.from("hq_departments").select("id,name,description,color,is_active,created_at").order("name"),
+  supabase.from("hq_department_members").select("id,department_id,user_id,department_role,joined_at"),
+  supabase.from("profiles").select("id,display_name"),
+  supabase.from("hq_events").select("id,title,description,event_type,status,starts_at,ends_at,location,meeting_url,department_id,created_by").order("starts_at",{ascending:true}).limit(250),
+  supabase.from("hq_event_attendees").select("event_id,user_id,rsvp_status")
+ ]);
+ const failed=[deps,memberships,profiles,events,attendees].find(x=>x.error);
+ if(failed){feedback(dashboardFeedback,failed.error.message,"error");replace(deptBox,[el("p","empty-state","Organizational data could not be loaded.")]);replace(eventBox,[el("p","empty-state","Events could not be loaded.")]);return;}
+ organizationDepartments=deps.data||[];organizationMembers=memberships.data||[];organizationEvents=events.data||[];
+ const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||"NAIX member"]));
+ const activeMembers=await supabase.from("hq_memberships").select("user_id,role").eq("status","active");
+ if(activeMembers.error){feedback(dashboardFeedback,activeMembers.error.message,"error");return;}
+ const memberRows=activeMembers.data||[];
+ const memberName=new Map(memberRows.map(m=>[m.user_id,names.get(m.user_id)||"NAIX member"]));
+ const attendeeRows=attendees.data||[];
+ const ownAttendance=new Map(attendeeRows.filter(a=>a.user_id===user.id).map(a=>[a.event_id,a]));
+ const deptSelect=$("#organization-event-department");deptSelect.replaceChildren(new Option("All HQ",""));
+ organizationDepartments.filter(d=>d.is_active).forEach(d=>orgOption(deptSelect,d.name,d.id));
+ const count=[organizationDepartments.filter(d=>d.is_active).length,organizationMembers.length,memberRows.length,organizationEvents.filter(e=>e.status==="scheduled"&&new Date(e.starts_at)>=new Date()).length];
+ replace($("#organization-summary"),[["Active departments",count[0]],["Department assignments",count[1]],["Active HQ members",count[2]],["Upcoming events",count[3]]].map(([label,value])=>{const card=el("div","organization-stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));
+ if(!organizationDepartments.length)replace(deptBox,[el("p","empty-state","No departments yet. HQ administrators can create the first department.")]);
+ else replace(deptBox,organizationDepartments.map(d=>{
+  const card=el("article","organization-card"),head=el("div","organization-card-heading"),identity=el("div","organization-card-identity"),pill=el("span",d.is_active?"state-tag state-active":"state-tag",d.is_active?"Active":"Archived");
+  const members=organizationMembers.filter(m=>m.department_id===d.id);
+  identity.append(el("strong","",d.name),el("small","",d.description||"No department description"));
+  const color=el("span","organization-color");color.style.backgroundColor=d.color;head.append(color,identity,pill);card.append(head);
+  const team=el("div","organization-team");
+  if(!members.length)team.append(el("p","empty-state","No members assigned yet."));
+  else members.forEach(m=>{const row=el("div","organization-member-row"),left=el("div","organization-member-copy");left.append(el("strong","",memberName.get(m.user_id)||"NAIX member"),el("small","",m.department_role==="lead"?"Department lead":"Member"));row.append(left);if(organizationAdmin()){const remove=el("button","secondary-button","Remove");remove.type="button";remove.addEventListener("click",()=>removeDepartmentMember(m.id));row.append(remove);}team.append(row);});
+  card.append(team);
+  if(organizationAdmin()&&d.is_active){
+   const form=el("form","organization-assign-form"),select=document.createElement("select"),role=document.createElement("select"),button=el("button","secondary-button","Add member");
+   orgOption(select,"Choose active member","");
+   memberRows.filter(m=>!members.some(x=>x.user_id===m.user_id)).forEach(m=>orgOption(select,memberName.get(m.user_id),m.user_id));
+   orgOption(role,"Member","member");orgOption(role,"Lead","lead");
+   select.required=true;button.type="submit";form.append(select,role,button);
+   form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;const r=await supabase.from("hq_department_members").insert({department_id:d.id,user_id:select.value,department_role:role.value,added_by:user.id});button.disabled=false;if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}feedback(dashboardFeedback,"Department membership saved.","success");await loadOrganization();});
+   card.append(form);
+  }
+  if(organizationAdmin()){const controls=el("div","organization-card-actions");const archive=el("button","secondary-button",d.is_active?"Archive department":"Reactivate department");archive.type="button";archive.addEventListener("click",async()=>{const r=await supabase.from("hq_departments").update({is_active:!d.is_active}).eq("id",d.id);if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}await loadOrganization();});controls.append(archive);card.append(controls);}
+  return card;
+ }));
+ const eventFilter=$("#organization-event-filter").value;
+ const now=Date.now();
+ const visible=organizationEvents.filter(e=>eventFilter==="all"||(eventFilter==="upcoming"?new Date(e.ends_at).getTime()>=now&&e.status==="scheduled":new Date(e.ends_at).getTime()<now));
+ if(!visible.length)replace(eventBox,[el("p","empty-state","No events match this view.")]);
+ else replace(eventBox,visible.map(e=>{
+  const card=el("article","organization-event"),top=el("div","organization-event-top"),copy=el("div","organization-event-copy"),meta=el("div","organization-event-meta");
+  const dept=organizationDepartments.find(d=>d.id===e.department_id);
+  copy.append(el("strong","",e.title),el("small","",nice(e.event_type)+" · "+(dept?.name||"All HQ")));
+  top.append(copy,el("span",e.status==="scheduled"?"state-tag state-active":"state-tag",nice(e.status)));
+  meta.append(el("span","",orgDate(e.starts_at)+" – "+orgDate(e.ends_at)));
+  if(e.location)meta.append(el("span","",e.location));
+  if(e.meeting_url){const link=el("a","organization-link","Open meeting link");link.href=e.meeting_url;link.target="_blank";link.rel="noopener noreferrer";meta.append(link);}
+  if(e.description)meta.append(el("p","organization-event-description",e.description));
+  const mine=ownAttendance.get(e.id),rsvp=el("div","organization-rsvp"),status=el("small","",mine?"Your response: "+nice(mine.rsvp_status):"You have not responded");
+  const btn=el("button","secondary-button",mine?.rsvp_status==="accepted"?"Leave event":"Attend");
+  btn.type="button";btn.disabled=e.status!=="scheduled"||new Date(e.ends_at).getTime()<now;
+  btn.addEventListener("click",()=>respondToEvent(e.id,mine?.rsvp_status==="accepted"?"declined":"accepted"));
+  rsvp.append(status,btn);card.append(top,meta,rsvp);
+  const responses=attendeeRows.filter(a=>a.event_id===e.id);
+  card.append(el("small","organization-response-count",responses.filter(a=>a.rsvp_status==="accepted").length+" attending · "+responses.filter(a=>a.rsvp_status==="invited").length+" invited"));
+  return card;
+ }));
+}
+async function removeDepartmentMember(id){
+ if(!organizationAdmin())return;
+ const r=await supabase.from("hq_department_members").delete().eq("id",id);
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ feedback(dashboardFeedback,"Department member removed.","success");await loadOrganization();
+}
+$("#department-create-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!organizationAdmin())return;
+ const form=e.currentTarget,button=form.querySelector("button[type=submit]"),data=Object.fromEntries(new FormData(form).entries());
+ data.name=data.name.trim();data.description=data.description.trim();data.created_by=user.id;button.disabled=true;
+ const r=await supabase.from("hq_departments").insert(data);button.disabled=false;
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ form.reset();form.elements.color.value="#9b5149";feedback(dashboardFeedback,"Department created.","success");await loadOrganization();
+});
+$("#organization-event-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector("button[type=submit]"),data=Object.fromEntries(new FormData(form).entries());
+ const start=new Date(data.starts_at),end=new Date(data.ends_at);
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){feedback(dashboardFeedback,"The event end must be after its start.","error");return;}
+ data.starts_at=start.toISOString();data.ends_at=end.toISOString();data.created_by=user.id;data.department_id=data.department_id||null;data.meeting_url=data.meeting_url.trim()||null;
+ if(data.meeting_url&&!/^https?:\/\//i.test(data.meeting_url)){feedback(dashboardFeedback,"Meeting links must use HTTP or HTTPS.","error");return;}
+ button.disabled=true;const r=await supabase.from("hq_events").insert(data).select("id").single();button.disabled=false;
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ await supabase.from("hq_event_attendees").insert({event_id:r.data.id,user_id:user.id,rsvp_status:"accepted",responded_at:new Date().toISOString()});
+ form.reset();feedback(dashboardFeedback,"Event scheduled. You have been added as attending.","success");await loadOrganization();
+});
+async function respondToEvent(eventId,response){
+ const existing=await supabase.from("hq_event_attendees").select("id").eq("event_id",eventId).eq("user_id",user.id).maybeSingle();
+ if(existing.error){feedback(dashboardFeedback,existing.error.message,"error");return;}
+ const payload={rsvp_status:response,responded_at:new Date().toISOString()};
+ const result=existing.data?await supabase.from("hq_event_attendees").update(payload).eq("id",existing.data.id):await supabase.from("hq_event_attendees").insert({event_id:eventId,user_id:user.id,...payload});
+ if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+ feedback(dashboardFeedback,"Your event response was saved.","success");await loadOrganization();
+}
+$("#organization-event-filter").addEventListener("change",loadOrganization);
 
 async function loadMember(account){
  user=account;
