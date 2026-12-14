@@ -1,34 +1,25 @@
-# Phase 07 — Project Creation & Task Management
+# Phase 07 — Project Progress & Version History
 
 ## Delivered
-- Project creation form with title, description, product, project type, and visibility.
-- New projects are owned by the creator and start in Planning.
-- Task creation inside a project with title, description, assignee, priority, and due date.
-- Task status can be updated by project Editors, owners, and HQ admins.
-- Project progress is calculated by the database as the percentage of tasks whose status is Completed. Projects with no tasks remain at 0%.
-- Task assignees must be active HQ members and either the project owner or an assigned collaborator.
-- New project collaborators must have active HQ membership.
+- Retained task-based project completion percentage, calculated automatically by the database from completed tasks.
+- Added project milestones with title, description, due date, and status (Not started, In progress, Completed, Blocked).
+- Added a milestone completion indicator in each project workspace.
+- Added project version history with a unique version number per project, release title, release date, and release notes.
+- Version records are presented as a chronological release log; they are not editable from the client after creation.
 
-## Database changes
-- Added `tasks.priority` with Low, Normal, High, and Urgent options.
-- Added an index for project/status/due-date task queries.
-- Added private validation helpers and triggers for project collaborators and task assignees.
-- Added a task-change trigger to recalculate project completion.
-- Existing task RLS policies remain in force. Task creation and management require the existing project-management permission. Reading tasks follows project access.
-
-## Permission model
-- Active HQ members can create projects under the existing project insert policy.
-- Project owner and HQ admins manage collaborator access.
-- Project Editors, owners, and HQ admins can add tasks and update task status.
-- Viewers can read tasks but cannot create or change them.
-- Commenters can participate in project discussion but cannot manage tasks.
+## Database
+- Added `public.project_milestones` and `public.project_versions`.
+- Both tables have Row Level Security enabled.
+- Project access controls reading; project management permissions control creating and updating milestones and creating versions.
+- Version numbers are unique within each project.
+- Milestones receive an automatic updated_at timestamp on update.
+- No service-role key or privileged browser credential was introduced.
 
 ## Verification
-- Confirmed task priority column and constraint exist.
-- Confirmed three expected database triggers exist.
-- Confirmed four existing task RLS policies remain.
-- No project/task sample records were created during implementation.
-- Live browser and multi-account interaction tests have not yet been performed.
+- Confirmed both tables were created with RLS enabled and the intended policies.
+- Confirmed indexes and milestone timestamp trigger.
+- No sample project records exist, so end-to-end project interaction and multi-account permission tests remain pending.
+- Browser visual testing has not been performed.
 
 ## Notes
-The Supabase database changes were applied directly to the connected project. The SQL reference file records the Phase 07 statements; it is not a Supabase CLI migration history entry.
+The schema was applied directly to the connected NAIX HQ Supabase project. This document records the SQL design; it is not a Supabase CLI migration-history entry.
