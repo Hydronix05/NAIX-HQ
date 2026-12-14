@@ -462,3 +462,7 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .organization-rsvp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid var(--border)}
 .organization-rsvp small,.organization-response-count{font-size:10px;color:var(--muted)}
 @media(max-width:700px){.organization-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.organization-form-grid{grid-template-columns:1fr}.organization-assign-form{grid-template-columns:1fr}.organization-event-top{align-items:flex-start}}
+
+.organization-event-manage{display:flex;justify-content:flex-end;padding-top:8px;border-top:1px solid var(--border)}
+.organization-event-status-label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.organization-event-status-label select{min-width:115px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:10px}
