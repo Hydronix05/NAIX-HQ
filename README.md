@@ -76,3 +76,14 @@ Project creation and task management are already present in the current applicat
 - The owner account is protected from changes in employee management. Admins can manage member access but cannot manage administrator accounts or assign administrative roles.
 - Manager assignments must reference an active HQ member.
 - See [Phase 10 documentation](docs/PHASE_10_EMPLOYEE_MANAGEMENT.md).
+
+
+## Phase 11 — Task Management and Monitoring
+- Adds a central Task Management workspace across projects visible to the signed-in member.
+- Shows visible task totals, open tasks, overdue tasks and tasks assigned to the current member.
+- Filters by all visible tasks, assigned to me, overdue and completed; supports priority filtering and text search.
+- Displays project, assignee, priority, status and deadline for each task, with overdue indicators.
+- Task status changes are available only to HQ admins, project owners and project editors; database RLS remains the final authority.
+- Reuses the existing task schema and project permission model; no duplicate task table or new privileged endpoint.
+- Realtime refreshes the task workspace when task or project rows change.
+- See [Phase 11 documentation](docs/PHASE_11_TASK_MONITORING.md).
