@@ -4,25 +4,21 @@ NAIX HQ is the private online workspace for NAIX Studio members.
 
 ## Current status
 - Phase 01 — Infrastructure & Foundation
-- Initial repository scaffold
-- No member-facing business features have been implemented yet
+- Phase 02 — Core database and permission model
+- Phase 03 — Authentication & member onboarding
 
 ## Technology
 - HTML, CSS and vanilla JavaScript
-- Supabase (PostgreSQL, Auth and Realtime) — connection setup pending
+- Supabase Auth and PostgreSQL with Row Level Security
 - GitHub for source control
-- Vercel for static hosting — deployment setup pending
+- Vercel for static hosting
 
 ## Local setup
-1. Serve this folder using a local static HTTP server (ES modules do not work reliably from `file://`).
-2. Copy `js/config.example.js` to `js/config.js`.
-3. Add the Supabase project URL and publishable key to `js/config.js`.
-4. Open the local site through the HTTP server.
+Serve the repository through a local HTTP server (ES modules do not work reliably from `file://`). The browser client uses `js/config.js`, which contains only the public project URL and publishable key.
 
-Never put a Supabase secret/service-role key in browser code. The browser may use only the publishable key. Privileged owner operations will require a trusted local backend in a later phase.
+Never put a Supabase secret/service-role key in browser code, GitHub, or Vercel frontend variables. The publishable key is designed for browser use and must always be paired with correct RLS policies.
 
-## Project structure
-See `docs/ARCHITECTURE.md`.
+## Authentication
+Email/password sign-up and sign-in are available. New signups receive a pending HQ membership and must be approved by an administrator. Existing owner/admin memberships are not modified by the signup trigger.
 
-## Development
-See `docs/DEVELOPMENT_STANDARDS.md` and `docs/PHASE_01_CHECKLIST.md`.
+See `docs/PHASE_02_DATABASE.md`, `docs/PHASE_03_AUTH.md`, and `docs/ARCHITECTURE.md`.
