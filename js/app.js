@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -275,6 +275,65 @@ $("#task-create-form").addEventListener("submit",async e=>{
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
  form.reset();feedback(dashboardFeedback,"Task added.","success");await loadProjectTasks(id);await loadProjects();
 });
+
+async function loadTaskMonitor(){
+ const box=$("#task-monitor-list"),summary=$("#task-monitor-summary");
+ replace(box,[el("p","empty-state","Loading tasks…")]);
+ const [t,p,m,profiles]=await Promise.all([
+  supabase.from("tasks").select("id,project_id,title,description,status,priority,assigned_to,created_by,due_at,created_at,updated_at").order("due_at",{ascending:true,nullsFirst:false}).order("created_at",{ascending:false}).limit(300),
+  supabase.from("projects").select("id,title,description,project_type,status,completion_percent,owner_id,product_id").order("title"),
+  supabase.from("project_members").select("project_id,user_id,permission_level"),
+  supabase.from("profiles").select("id,display_name")
+ ]);
+ const failed=[t,p,m,profiles].find(x=>x.error);
+ if(failed){replace(box,[el("p","empty-state","Task monitoring could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
+ const tasks=t.data||[],projects=p.data||[],members=m.data||[],people=profiles.data||[];
+ const projectMap=new Map(projects.map(x=>[x.id,x]));
+ const peopleMap=new Map(people.map(x=>[x.id,x.display_name||"HQ member"]));
+ const memberMap=new Map(members.map(x=>[x.project_id+":"+x.user_id,x.permission_level]));
+ const now=Date.now(),open=tasks.filter(x=>!["completed","cancelled"].includes(x.status)),overdue=tasks.filter(x=>x.due_at&&new Date(x.due_at).getTime()<now&&!["completed","cancelled"].includes(x.status)),completed=tasks.filter(x=>x.status==="completed"),mine=tasks.filter(x=>x.assigned_to===user.id);
+ replace(summary,[
+  ["Visible tasks",tasks.length,"All tasks you can access"],
+  ["Open",open.length,"Not completed or cancelled"],
+  ["Overdue",overdue.length,"Past deadline and still open"],
+  ["Assigned to me",mine.length,"Your current assignments"]
+ ].map(([label,value,detail])=>{const card=el("div","task-monitor-stat");card.append(el("small","",label),el("strong","",String(value)),el("span","",detail));return card;}));
+ const filter=$("#task-monitor-filter").value,priority=$("#task-priority-filter").value,query=$("#task-monitor-search").value.trim().toLowerCase();
+ const rows=tasks.filter(task=>{
+  const project=projectMap.get(task.project_id),assignee=peopleMap.get(task.assigned_to)||"Unassigned";
+  if(filter==="mine"&&task.assigned_to!==user.id)return false;
+  if(filter==="overdue"&&!(task.due_at&&new Date(task.due_at).getTime()<now&&!["completed","cancelled"].includes(task.status)))return false;
+  if(filter==="completed"&&task.status!=="completed")return false;
+  if(priority!=="all"&&task.priority!==priority)return false;
+  return !query||[task.title,task.description,project?.title,assignee,task.status,task.priority].some(v=>String(v||"").toLowerCase().includes(query));
+ });
+ if(!rows.length){replace(box,[el("p","empty-state",tasks.length?"No tasks match these filters.":"No tasks yet. Create a project and add its first task to start monitoring work.")]);return;}
+ const canAdmin=["owner","admin"].includes(membership.role);
+ replace(box,rows.map(task=>{
+  const project=projectMap.get(task.project_id),card=el("article","task-monitor-card"),top=el("div","task-monitor-top"),copy=el("div","task-monitor-copy");
+  copy.append(el("strong","",task.title));
+  const projectButton=el("button","task-project-link",project?.title||"Project unavailable");projectButton.type="button";projectButton.disabled=!project;
+  projectButton.addEventListener("click",async()=>{if(!project)return;setPage("projects");await openProject(project);});
+  copy.append(projectButton);top.append(copy);
+  const status=el("select","task-monitor-status");[["assigned","Assigned"],["accepted","Accepted"],["in_progress","In progress"],["under_review","Under review"],["completed","Completed"],["rejected","Rejected"],["cancelled","Cancelled"]].forEach(([v,l])=>status.add(new Option(l,v)));
+  status.value=task.status;
+  const permission=memberMap.get(task.project_id+":"+user.id);
+  const canEdit=canAdmin||project?.owner_id===user.id||permission==="editor"||permission==="owner";
+  status.disabled=!canEdit;
+  status.addEventListener("change",async()=>{const next=status.value;status.disabled=true;const u=await supabase.from("tasks").update({status:next}).eq("id",task.id);if(u.error){status.value=task.status;status.disabled=!canEdit;feedback(dashboardFeedback,u.error.message,"error");return;}feedback(dashboardFeedback,"Task status updated.","success");await loadTaskMonitor();});
+  top.append(status);card.append(top);
+  if(task.description)card.append(el("p","task-monitor-description",task.description));
+  const meta=el("div","task-monitor-meta");
+  meta.append(el("span","state-tag",nice(task.priority)),el("span","state-tag",nice(task.status)),el("span","state-tag",task.assigned_to?(peopleMap.get(task.assigned_to)||"Assigned member"):"Unassigned"));
+  if(task.due_at){const isLate=new Date(task.due_at).getTime()<now&&!["completed","cancelled"].includes(task.status);meta.append(el("span",isLate?"state-tag task-overdue":"state-tag",isLate?"Overdue · "+date(task.due_at):"Due "+date(task.due_at)));}
+  else meta.append(el("span","state-tag","No deadline"));
+  card.append(meta);
+  return card;
+ }));
+}
+$("#task-monitor-filter").addEventListener("change",loadTaskMonitor);
+$("#task-priority-filter").addEventListener("change",loadTaskMonitor);
+$("#task-monitor-search").addEventListener("input",loadTaskMonitor);
 
 async function loadProjectMilestones(id){
  const box=$("#project-milestones");replace(box,[el("p","empty-state","Loading milestones…")]);
@@ -539,7 +598,8 @@ function startDashboardRealtime(){
  stopDashboardRealtime();
  dashboardRealtime=supabase.channel("naix-hq-dashboard-live")
   .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();})
-  .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .subscribe();
 }
 function stopNotificationRealtime(){
