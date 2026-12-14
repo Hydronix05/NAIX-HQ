@@ -347,3 +347,19 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .attendance-row-person small,.attendance-row-times span{font-size:10px;color:var(--muted)}
 .attendance-row-times{text-align:right}
 @media(max-width:600px){.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-toolbar{grid-template-columns:1fr}.attendance-row{align-items:flex-start;flex-direction:column}.attendance-row-times{text-align:left}}
+
+/* Phase 13 — XP and performance */
+.xp-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.xp-stat{display:grid;gap:6px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.xp-stat small,.xp-stat span{color:var(--muted);font-size:10px}
+.xp-stat strong{font-size:23px;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.xp-section-heading{display:flex;justify-content:space-between;align-items:center;margin:24px 0 10px}
+.xp-section-heading h3{margin:2px 0 0;font-size:16px;font-weight:600}
+.xp-history,.xp-team-list{display:grid;gap:8px}
+.xp-history-row,.xp-team-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.xp-history-copy,.xp-team-copy{display:grid;gap:5px;min-width:0}
+.xp-history-copy strong,.xp-team-copy strong{font-size:12px;overflow-wrap:anywhere}
+.xp-history-copy small,.xp-team-copy small{font-size:10px;color:var(--muted)}
+.xp-positive,.xp-team-points{font-size:13px;color:#7ebf9b;white-space:nowrap}
+.xp-negative{font-size:13px;color:var(--danger);white-space:nowrap}
+@media(max-width:600px){.xp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.xp-history-row,.xp-team-row{align-items:flex-start}}
