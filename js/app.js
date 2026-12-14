@@ -597,9 +597,8 @@ function stopDashboardRealtime(){
 function startDashboardRealtime(){
  stopDashboardRealtime();
  dashboardRealtime=supabase.channel("naix-hq-dashboard-live")
-  .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();})
-  .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .subscribe();
 }
 function stopNotificationRealtime(){
