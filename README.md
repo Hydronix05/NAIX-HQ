@@ -87,3 +87,13 @@ Project creation and task management are already present in the current applicat
 - Reuses the existing task schema and project permission model; no duplicate task table or new privileged endpoint.
 - Realtime refreshes the task workspace when task or project rows change.
 - See [Phase 11 documentation](docs/PHASE_11_TASK_MONITORING.md).
+
+## Phase 12 — Attendance Management
+- Adds a daily attendance workspace with member check-in and check-out.
+- Server-side trigger controls check-in and check-out timestamps; the browser cannot choose attendance dates or backdate times.
+- Enforces one attendance record per member per Bangladesh calendar day.
+- Members can read their own attendance history; HQ owner/admin can review team attendance.
+- Attendance history filters by 7, 30 or 90 days; administrators can search by member display name.
+- No GPS, background location, screenshots, or continuous monitoring is collected.
+- Attendance table uses RLS, narrow column grants, and server-side validation; realtime refreshes the attendance screen.
+- See [Phase 12 documentation](docs/PHASE_12_ATTENDANCE.md).
