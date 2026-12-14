@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 const $ = (s) => document.querySelector(s);
-let supabase, isSignUp = false, busy = false, user = null, membership = null, unread = 0;
+let supabase, isSignUp = false, busy = false, user = null, membership = null, unread = 0, commRealtime = null, activeComm = { kind: "channel", id: null };
 const authView=$("#auth-view"), workspaceView=$("#workspace-view"), welcomeView=$("#welcome-view"), dashboard=$("#dashboard-view"), footer=$("#public-footer");
 const authForm=$("#auth-form"), authSubmit=$("#auth-submit"), authName=$("#display-name"), authEmail=$("#auth-email"), authPassword=$("#auth-password"), authFeedback=$("#auth-feedback");
 const dashboardFeedback=$("#dashboard-feedback");
@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="products")loadProducts();if(page==="notifications")loadNotifications();
+ closeMore();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -320,6 +320,141 @@ $("#project-comment-form").addEventListener("submit",async e=>{
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}form.reset();feedback(dashboardFeedback,"Comment posted.","success");loadProjectComments(id);
 });
 $("#project-detail-close").addEventListener("click",()=>{$("#project-detail").hidden=true;});
+
+function commTime(value){
+ return new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(value));
+}
+function stopCommunicationRealtime(){
+ if(commRealtime){supabase.removeChannel(commRealtime);commRealtime=null;}
+}
+function startCommunicationRealtime(){
+ stopCommunicationRealtime();
+ commRealtime=supabase.channel("naix-hq-communications")
+  .on("postgres_changes",{event:"*",schema:"public",table:"hq_channel_messages"},payload=>{
+   if(activeComm.kind==="channel"&&activeComm.id&&(payload.new?.channel_id===activeComm.id||payload.old?.channel_id===activeComm.id))loadCommunicationMessages();
+   loadCommunicationLists();
+  })
+  .on("postgres_changes",{event:"*",schema:"public",table:"hq_direct_messages"},payload=>{
+   if(activeComm.kind==="direct"&&activeComm.id&&(payload.new?.conversation_id===activeComm.id||payload.old?.conversation_id===activeComm.id))loadCommunicationMessages();
+   loadCommunicationLists();
+  })
+  .subscribe();
+}
+async function loadCommunication(){
+ const channels=await supabase.from("hq_channels").select("id,slug,name,description,channel_type,archived_at").is("archived_at",null).order("created_at");
+ if(channels.error){feedback(dashboardFeedback,channels.error.message,"error");return;}
+ if(!activeComm.id&&channels.data?.length)activeComm={kind:"channel",id:channels.data[0].id};
+ await loadCommunicationLists(channels.data||[]);
+ await loadCommunicationMembers();
+ if(activeComm.id)await loadCommunicationMessages();
+ else setCommunicationEmpty();
+ startCommunicationRealtime();
+}
+async function loadCommunicationLists(channelRows){
+ const channels=channelRows||((await supabase.from("hq_channels").select("id,slug,name,channel_type,archived_at").is("archived_at",null).order("created_at")).data||[]);
+ const channelBox=$("#communication-channels");
+ replace(channelBox,channels.length?channels.map(ch=>{
+  const b=el("button", "comm-list-item"+(activeComm.kind==="channel"&&activeComm.id===ch.id?" active":""), "");
+  b.type="button";b.append(el("strong","",ch.name),el("small","",ch.channel_type==="announcements"?"Official announcements":"Team channel"));
+  b.addEventListener("click",async()=>{activeComm={kind:"channel",id:ch.id};await loadCommunicationLists();await loadCommunicationMessages();});
+  return b;
+ }):[el("p","empty-state","No channels are available.")]);
+ const r=await supabase.from("hq_direct_conversations").select("id,user_one,user_two,last_message_at").order("last_message_at",{ascending:false});
+ const dmBox=$("#communication-directs");
+ if(r.error){replace(dmBox,[el("p","empty-state","Direct messages could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ const convs=r.data||[],ids=[...new Set(convs.map(x=>x.user_one===user.id?x.user_two:x.user_one))];
+ const p=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[]};
+ const names=new Map((p.data||[]).map(x=>[x.id,x.display_name]));
+ replace(dmBox,convs.length?convs.map(c=>{
+  const other=c.user_one===user.id?c.user_two:c.user_one;
+  const b=el("button","comm-list-item"+(activeComm.kind==="direct"&&activeComm.id===c.id?" active":""),"");
+  b.type="button";b.append(el("strong","",names.get(other)||"NAIX member"),el("small","","Direct message · "+commTime(c.last_message_at)));
+  b.addEventListener("click",async()=>{activeComm={kind:"direct",id:c.id};await loadCommunicationLists();await loadCommunicationMessages();});
+  return b;
+ }):[el("p","empty-state","No direct conversations yet.")]);
+}
+async function loadCommunicationMembers(){
+ const select=$("#communication-member");select.replaceChildren(new Option("Start a conversation…",""));
+ const r=await supabase.from("hq_memberships").select("user_id").eq("status","active").neq("user_id",user.id);
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ const ids=(r.data||[]).map(x=>x.user_id);
+ if(!ids.length)return;
+ const p=await supabase.from("profiles").select("id,display_name").in("id",ids).order("display_name");
+ if(p.error){feedback(dashboardFeedback,p.error.message,"error");return;}
+ p.data.forEach(x=>select.add(new Option(x.display_name||"NAIX member",x.id)));
+}
+function setCommunicationEmpty(){
+ $("#communication-title").textContent="Choose a conversation";
+ $("#communication-subtitle").textContent="Select a channel or start a direct message.";
+ replace($("#communication-messages"),[el("p","empty-state","Your team conversations will appear here.")]);
+ $("#communication-message-form").hidden=true;
+}
+async function loadCommunicationMessages(){
+ if(!activeComm.id){setCommunicationEmpty();return;}
+ const channelMode=activeComm.kind==="channel";
+ let channelName="Conversation",isAnnouncements=false;
+ if(channelMode){
+  const c=await supabase.from("hq_channels").select("name,description,channel_type").eq("id",activeComm.id).maybeSingle();
+  if(c.error||!c.data){setCommunicationEmpty();return;}
+  channelName=c.data.name;isAnnouncements=c.data.channel_type==="announcements";
+  $("#communication-subtitle").textContent=c.data.description||"NAIX Studio team channel";
+ }else{
+  const c=await supabase.from("hq_direct_conversations").select("user_one,user_two").eq("id",activeComm.id).maybeSingle();
+  if(c.error||!c.data){setCommunicationEmpty();return;}
+  const other=c.data.user_one===user.id?c.data.user_two:c.data.user_one;
+  const p=await supabase.from("profiles").select("display_name").eq("id",other).maybeSingle();
+  channelName=p.data?.display_name||"NAIX member";$("#communication-subtitle").textContent="Private direct conversation";
+ }
+ $("#communication-title").textContent=channelMode?(isAnnouncements?"▣ ":"# ")+channelName:channelName;
+ const form=$("#communication-message-form");
+ form.hidden=isAnnouncements&&!["owner","admin"].includes(membership.role);
+ const r=channelMode
+  ?await supabase.from("hq_channel_messages").select("id,sender_id,body,created_at").eq("channel_id",activeComm.id).order("created_at",{ascending:false}).limit(100)
+  :await supabase.from("hq_direct_messages").select("id,sender_id,body,created_at").eq("conversation_id",activeComm.id).order("created_at",{ascending:false}).limit(100);
+ if(r.error){replace($("#communication-messages"),[el("p","empty-state","Messages could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ const rows=(r.data||[]).reverse(),ids=[...new Set(rows.map(x=>x.sender_id))];
+ const p=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[]};
+ const names=new Map((p.data||[]).map(x=>[x.id,x.display_name]));
+ const box=$("#communication-messages"),wasNearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;
+ if(!rows.length){replace(box,[el("p","empty-state","No messages yet. Start the conversation.")]);return;}
+ replace(box,rows.map(m=>{
+  const item=el("article","comm-message"+(m.sender_id===user.id?" comm-message-own":"")),head=el("div","comm-message-head");
+  head.append(el("strong","",m.sender_id===user.id?"You":(names.get(m.sender_id)||"NAIX member")),el("time","",commTime(m.created_at)));
+  item.append(head,el("p","",m.body));return item;
+ }));
+ if(wasNearBottom||rows.length)box.scrollTop=box.scrollHeight;
+}
+$("#communication-message-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,input=form.elements.body,body=input.value.trim();
+ if(!body||!activeComm.id)return;
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ const table=activeComm.kind==="channel"?"hq_channel_messages":"hq_direct_messages";
+ const payload=activeComm.kind==="channel"?{channel_id:activeComm.id,sender_id:user.id,body}:{conversation_id:activeComm.id,sender_id:user.id,body};
+ const r=await supabase.from(table).insert(payload);
+ button.disabled=false;
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ input.value="";await loadCommunicationMessages();await loadCommunicationLists();
+});
+$("#communication-new-dm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,other=form.elements.user_id.value;if(!other||other===user.id)return;
+ const [one,two]=[user.id,other].sort();
+ const r=await supabase.from("hq_direct_conversations").insert({user_one:one,user_two:two,created_by:user.id}).select("id").single();
+ let id=r.data?.id;
+ if(r.error?.code==="23505"){
+  const existing=await supabase.from("hq_direct_conversations").select("id").eq("user_one",one).eq("user_two",two).single();
+  if(existing.error){feedback(dashboardFeedback,existing.error.message,"error");return;}id=existing.data.id;
+ }else if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ activeComm={kind:"direct",id};form.reset();await loadCommunicationLists();await loadCommunicationMessages();
+});
+$("#communication-channel-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!["owner","admin"].includes(membership.role))return;
+ const form=e.currentTarget,data=new FormData(form),name=String(data.get("name")||"").trim(),description=String(data.get("description")||"").trim();
+ const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60);
+ if(!name||!slug)return;
+ const r=await supabase.from("hq_channels").insert({name,slug,description,channel_type:String(data.get("channel_type")),created_by:user.id}).select("id").single();
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ form.reset();activeComm={kind:"channel",id:r.data.id};await loadCommunication();feedback(dashboardFeedback,"Channel created.","success");
+});
 async function loadNotifications(){
  const box=$("#notification-list");replace(box,[el("p","empty-state","Loading notifications…")]);
  const r=await supabase.from("notifications").select("id,title,body,target_url,read_at,created_at").order("created_at",{ascending:false}).limit(50);
@@ -346,12 +481,12 @@ async function loadMember(account){
  const name=p.data?.display_name&&p.data.display_name!=="New member"?p.data.display_name:(account.user_metadata?.display_name||account.email?.split("@")[0]||"NAIX member");
  $("#member-name").textContent=name;$("#member-role").textContent=membership.role;$("#member-status").textContent=membership.status;
  if(membership.status!=="active"){showAccount();$("#workspace-heading").textContent=membership.status==="suspended"?"Access suspended":"Access pending";$("#workspace-message").textContent=membership.status==="suspended"?"Your HQ access is currently suspended. Contact the HQ owner if you believe this is a mistake.":"Your account was created successfully. An HQ administrator must approve your membership.";status("pending","Account verified",membership.status==="suspended"?"Your membership is suspended.":"Your membership is awaiting approval.");return;}
- $("#sidebar-role").textContent=membership.role.toUpperCase();$("#sidebar-name").textContent=name;$("#sidebar-email").textContent=account.email||"";$("#header-name").textContent=name;$("#header-avatar").textContent=(name[0]||"N").toUpperCase();$("#dropdown-name").textContent=name;$("#dropdown-email").textContent=account.email||"";$("#dropdown-role").textContent=membership.role.toUpperCase()+" · ACTIVE";
+ startCommunicationRealtime();$("#sidebar-role").textContent=membership.role.toUpperCase();$("#sidebar-name").textContent=name;$("#sidebar-email").textContent=account.email||"";$("#header-name").textContent=name;$("#header-avatar").textContent=(name[0]||"N").toUpperCase();$("#dropdown-name").textContent=name;$("#dropdown-email").textContent=account.email||"";$("#dropdown-role").textContent=membership.role.toUpperCase()+" · ACTIVE";
  status("ready","Membership active","Your account is authenticated and your HQ access is active.");showDashboard();await loadOverview();setPage("overview");
 }
 async function signOut(){
  const r=await supabase.auth.signOut();if(r.error){feedback(authFeedback,r.error.message,"error");feedback(dashboardFeedback,r.error.message,"error");return;}
- user=null;membership=null;showAuth();authForm.reset();feedback(authFeedback,"You have been signed out.","success");status("setup","Signed out","Sign in to continue to NAIX HQ.");
+ stopCommunicationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();authForm.reset();feedback(authFeedback,"You have been signed out.","success");status("setup","Signed out","Sign in to continue to NAIX HQ.");
 }
 $("#auth-mode-toggle").addEventListener("click",()=>{if(busy)return;isSignUp=!isSignUp;feedback(authFeedback,"","info");updateMode();});
 authForm.addEventListener("submit",async e=>{
@@ -372,7 +507,7 @@ async function start(){
   status("ready","Connected to NAIX HQ","Checking your account…");
   const r=await supabase.auth.getSession();if(r.error)throw r.error;
   if(r.data.session?.user)await loadMember(r.data.session.user);else{showAuth();status("setup","Sign in required","Your workspace is ready for authentication.");}
-  supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"){user=null;membership=null;showAuth();status("setup","Signed out","Sign in to continue to NAIX HQ.");}else if(event==="SIGNED_IN"&&s?.user)queueMicrotask(()=>loadMember(s.user));});
+  supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"){stopCommunicationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();status("setup","Signed out","Sign in to continue to NAIX HQ.");}else if(event==="SIGNED_IN"&&s?.user)queueMicrotask(()=>loadMember(s.user));});
  }catch(error){showAuth();status("error","Setup could not finish",error.message||"Check your connection and refresh.");feedback(authFeedback,"NAIX HQ could not connect to Supabase. Please try again later.","error");}
 }
 updateMode();initShell();start();
