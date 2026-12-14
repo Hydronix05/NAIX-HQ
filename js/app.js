@@ -341,6 +341,7 @@ function startCommunicationRealtime(){
   .subscribe();
 }
 async function loadCommunication(){
+ $("#communication-channel-form").hidden=!["owner","admin"].includes(membership.role);
  const channels=await supabase.from("hq_channels").select("id,slug,name,description,channel_type,archived_at").is("archived_at",null).order("created_at");
  if(channels.error){feedback(dashboardFeedback,channels.error.message,"error");return;}
  if(!activeComm.id&&channels.data?.length)activeComm={kind:"channel",id:channels.data[0].id};
