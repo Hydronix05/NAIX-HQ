@@ -66,3 +66,13 @@ Project creation and task management are already present in the current applicat
 - Database triggers create notifications for task assignments, project collaboration, direct messages, project comments, and HQ announcements.
 - Notifications remain user-scoped through existing RLS; trigger functions live in the private schema and are not executable by client roles.
 - See [Phase 09 documentation](docs/PHASE_09_NOTIFICATIONS_DASHBOARD.md).
+
+
+## Phase 10 — Employee Management
+- Adds a private employee record table linked to HQ memberships, with department, job title, employment type, manager and start date.
+- Employee records are readable by the employee and HQ administrators; administrative writes are protected by RLS.
+- Adds employee directory search and summary counts for total, active, pending and suspended accounts.
+- Owner/admin users can manage employee details; membership access updates use the existing protected `admin_update_hq_membership` RPC.
+- The owner account is protected from changes in employee management. Admins can manage member access but cannot manage administrator accounts or assign administrative roles.
+- Manager assignments must reference an active HQ member.
+- See [Phase 10 documentation](docs/PHASE_10_EMPLOYEE_MANAGEMENT.md).
