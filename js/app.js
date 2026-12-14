@@ -16,7 +16,6 @@ const memberName = document.querySelector("#member-name");
 const memberRole = document.querySelector("#member-role");
 const memberStatus = document.querySelector("#member-status");
 const signOutButton = document.querySelector("#sign-out");
-const displayNameInput = document.querySelector("#display-name");
 const authHeading = document.querySelector("#auth-heading");
 const authDescription = document.querySelector("#auth-description");
 const authNameField = document.querySelector("#auth-name-field");
@@ -99,7 +98,7 @@ async function loadMember(user) {
       membership.status === "suspended"
         ? "Your HQ access is currently suspended. Contact the HQ owner if you believe this is a mistake."
         : "Your account has been created successfully. An HQ administrator must approve your membership before you can access workspace features.";
-    setStatus("pending", "Account verified", "Your membership is awaiting approval.");
+    setStatus("pending", "Account verified", membership.status === "suspended" ? "Your HQ membership is suspended." : "Your membership is awaiting approval.");
     return;
   }
 
