@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],finance:["Financial Management","Private internal budgets, income, expenses and transaction records."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],finance:["Financial Management","Private internal budgets, income, expenses and transaction records."],administration:["HQ Administration","Membership approvals, workspace settings and administrative audit history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="finance"&&!isFinanceAdmin()){page="overview";document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-overview");}if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="finance")loadFinance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="administration"&&!isHQAdmin()){page="overview";}if(page==="finance"&&!isFinanceAdmin()){page="overview";document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-overview");}if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="finance")loadFinance();if(page==="administration")loadHQAdministration();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -667,7 +667,79 @@ async function loadPerformance(){
 }
 function isFinanceAdmin(){return !!membership&&membership.status==="active"&&["owner","admin"].includes(membership.role);}
 function formatMoney(value){return "৳"+Number(value||0).toLocaleString("en-BD",{minimumFractionDigits:2,maximumFractionDigits:2});}
-function syncFinanceAccess(){document.querySelectorAll('[data-page="finance"]').forEach(node=>{node.hidden=!isFinanceAdmin();node.style.display=isFinanceAdmin()?"":"none";});}
+function syncFinanceAccess(){document.querySelectorAll('[data-page="finance"]').forEach(node=>{node.hidden=!isFinanceAdmin();node.style.display=isFinanceAdmin()?"":"none";});document.querySelectorAll('[data-page="administration"]').forEach(node=>{node.hidden=!isHQAdmin();node.style.display=isHQAdmin()?"":"none";});}
+
+function isHQAdmin(){return !!membership&&membership.status==="active"&&["owner","admin"].includes(membership.role);}
+function isHQOwner(){return !!membership&&membership.status==="active"&&membership.role==="owner";}
+async function loadHQAdministration(){
+ if(!isHQAdmin()){setPage("overview");return;}
+ const pendingBox=$("#hq-admin-pending"),adminsBox=$("#hq-admin-admins"),auditBox=$("#hq-admin-audit"),settingsForm=$("#hq-settings-form");
+ [pendingBox,adminsBox,auditBox].forEach(box=>replace(box,[el("p","empty-state","Loading…")]));
+ const [members,profiles,settingsResult,audit]=await Promise.all([
+  supabase.from("hq_memberships").select("user_id,role,status,joined_at,created_at").order("created_at",{ascending:false}),
+  supabase.from("profiles").select("id,display_name"),
+  supabase.from("hq_settings").select("id,studio_name,description,timezone,updated_at").eq("id",1).maybeSingle(),
+  supabase.from("hq_admin_audit").select("id,actor_id,target_user_id,action,old_values,new_values,created_at").order("created_at",{ascending:false}).limit(50)
+ ]);
+ const failed=[members,profiles,settingsResult,audit].find(x=>x.error);
+ if(failed){feedback(dashboardFeedback,failed.error.message,"error");[pendingBox,adminsBox,auditBox].forEach(box=>replace(box,[el("p","empty-state","Administration data could not be loaded.")]));return;}
+ const rows=members.data||[],names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||"NAIX member"]));
+ const pending=rows.filter(x=>x.status==="pending"),admins=rows.filter(x=>x.role==="admin"&&x.status==="active"),active=rows.filter(x=>x.status==="active");
+ replace($("#hq-admin-summary"),[["Total accounts",rows.length],["Active members",active.length],["Pending approvals",pending.length],["Administrators",admins.length]].map(([label,value])=>{const card=el("div","hq-admin-stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));
+ const updateAccess=async(target,role,status,button)=>{
+  if(!isHQAdmin()||target===user.id)return;
+  button.disabled=true;
+  const result=await supabase.rpc("admin_update_hq_membership",{target_user_id:target,new_role:role,new_status:status});
+  button.disabled=false;
+  if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+  feedback(dashboardFeedback,"HQ membership updated. The change was added to the audit log.","success");
+  await loadHQAdministration();
+ };
+ if(!pending.length)replace(pendingBox,[el("p","empty-state","No pending membership requests.")]);
+ else replace(pendingBox,pending.map(m=>{
+  const row=el("article","hq-admin-row"),copy=el("div","hq-admin-copy"),actions=el("div","hq-admin-actions");
+  copy.append(el("strong","",names.get(m.user_id)||"NAIX member"),el("small","","Requested "+date(m.created_at)));
+  const approve=el("button","primary-button","Approve");approve.type="button";approve.addEventListener("click",()=>updateAccess(m.user_id,"member","active",approve));
+  const suspend=el("button","secondary-button","Suspend");suspend.type="button";suspend.addEventListener("click",()=>updateAccess(m.user_id,"member","suspended",suspend));
+  actions.append(approve,suspend);row.append(copy,actions);return row;
+ }));
+ const privileged=rows.filter(m=>m.role==="admin"||m.role==="owner");
+ if(!privileged.length)replace(adminsBox,[el("p","empty-state","No administrator accounts.")]);
+ else replace(adminsBox,privileged.map(m=>{
+  const row=el("article","hq-admin-row"),copy=el("div","hq-admin-copy"),actions=el("div","hq-admin-actions");
+  copy.append(el("strong","",names.get(m.user_id)||"NAIX member"),el("small","",nice(m.role)+" · "+nice(m.status)+(m.role==="owner"?" · Protected owner":"")));
+  if(isHQOwner()&&m.role==="admin"){
+   const role=el("select","hq-admin-role");role.add(new Option("Administrator","admin"));role.add(new Option("Member","member"));
+   const save=el("button","secondary-button","Update role");save.type="button";save.addEventListener("click",()=>updateAccess(m.user_id,role.value,m.status,save));
+   actions.append(role,save);
+  }
+  row.append(copy,actions);return row;
+ }));
+ const settings=settingsResult.data;
+ if(settings){settingsForm.elements.studio_name.value=settings.studio_name;settingsForm.elements.description.value=settings.description;settingsForm.elements.timezone.value=settings.timezone;}
+ const owner=isHQOwner();
+ Array.from(settingsForm.elements).forEach(control=>{if(control.name)control.disabled=!owner;});
+ settingsForm.querySelector('button[type="submit"]').hidden=!owner;
+ $("#hq-settings-permission").textContent=owner?"Owner access: you can update these internal workspace settings.":"Read-only: only the HQ owner can update workspace settings.";
+ const auditRows=audit.data||[];
+ if(!auditRows.length)replace(auditBox,[el("p","empty-state","No administrative changes have been recorded yet.")]);
+ else replace(auditBox,auditRows.map(entry=>{
+  const row=el("article","hq-admin-audit-row"),copy=el("div","hq-admin-copy"),actor=names.get(entry.actor_id)||"Former or unavailable member",target=entry.target_user_id?names.get(entry.target_user_id)||"Member":"HQ workspace";
+  const detail=entry.action==="membership_updated"?"Access: "+(entry.old_values.role||"—")+"/"+(entry.old_values.status||"—")+" → "+(entry.new_values.role||"—")+"/"+(entry.new_values.status||"—"):entry.action==="hq_settings_updated"?"Workspace settings updated":"Administrative change";
+  copy.append(el("strong","",nice(entry.action)),el("small","",actor+" · "+target+" · "+detail));
+  row.append(copy,el("time","",date(entry.created_at)));return row;
+ }));
+}
+$("#hq-settings-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!isHQOwner())return;
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form).entries());
+ data.updated_by=user.id;data.updated_at=new Date().toISOString();button.disabled=true;
+ const result=await supabase.from("hq_settings").update(data).eq("id",1);
+ button.disabled=false;
+ if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+ feedback(dashboardFeedback,"HQ settings saved and recorded in the audit log.","success");await loadHQAdministration();
+});
+
 async function loadFinance(){
  if(!isFinanceAdmin()){setPage("overview");return;}
  const summary=$("#finance-summary"),transactions=$("#finance-transactions"),budgets=$("#finance-budgets");
