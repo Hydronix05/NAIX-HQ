@@ -111,13 +111,13 @@ async function loadMembers(){
 }
 async function loadProjectCreateOptions(){
  const select=$("#project-product");
+ select.replaceChildren(new Option("No product association",""));
  const r=await supabase.from("products").select("id,name,is_active").eq("is_active",true).order("name");
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
  (r.data||[]).forEach(p=>select.add(new Option(p.name,p.id)));
 }
 async function loadProjects(){
  const box=$("#project-list");replace(box,[el("p","empty-state","Loading projects…")]);
- $("#project-detail").hidden=true;
  const r=await supabase.from("projects").select("id,title,description,project_type,status,completion_percent,updated_at,product_id,owner_id,products(name)").order("updated_at",{ascending:false});
  if(r.error){replace(box,[el("p","empty-state","Projects could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
  if(!r.data?.length){replace(box,[el("p","empty-state","No projects yet. Create the first one above.")]);return;}
@@ -152,6 +152,7 @@ async function openProject(project){
  if(own.error)feedback(dashboardFeedback,own.error.message,"error");
  const permission=isOwner?"owner":(own.data?.permission_level||"viewer");
  const canEdit=admin||permission==="owner"||permission==="editor";
+ panel.dataset.canEdit=canEdit?"true":"false";
  $("#resource-form").hidden=!canEdit;
  $("#task-create-form").hidden=!canEdit;
  $("#project-comment-form").hidden=!(admin||permission==="owner"||["commenter","editor"].includes(permission));
@@ -170,6 +171,7 @@ async function loadProjectTasks(projectId){
   const card=el("article","project-task-card"),top=el("div","project-task-top"),copy=el("div","project-task-copy");
   copy.append(el("strong","",task.title),el("p","",task.description||""));
   const status=el("select","task-status-select");
+  status.disabled=$("#project-detail").dataset.canEdit!=="true";
   [["assigned","Assigned"],["accepted","Accepted"],["in_progress","In progress"],["under_review","Under review"],["completed","Completed"],["rejected","Rejected"],["cancelled","Cancelled"]].forEach(([v,l])=>status.add(new Option(l,v)));
   status.value=task.status;status.addEventListener("change",async()=>{
    status.disabled=true;const u=await supabase.from("tasks").update({status:status.value}).eq("id",task.id);
@@ -231,26 +233,28 @@ async function loadProjectComments(id){
 async function loadCollaboratorChoices(projectId){
  const form=$("#collaborator-form"),hint=$("#collaborator-hint"),admin=["owner","admin"].includes(membership.role);
  const owner=await supabase.from("projects").select("owner_id").eq("id",projectId).maybeSingle();
+ if(owner.error){feedback(dashboardFeedback,owner.error.message,"error");return;}
  const canManage=admin||owner.data?.owner_id===user.id;
  form.hidden=!canManage;hint.hidden=canManage;
+ const members=await supabase.from("project_members").select("user_id").eq("project_id",projectId);
+ if(members.error){feedback(dashboardFeedback,members.error.message,"error");return;}
+ const memberIds=[...new Set((members.data||[]).map(x=>x.user_id))];
+ const profileIds=[...new Set([...memberIds,...(owner.data?.owner_id?[owner.data.owner_id]:[])])];
+ const memberProfiles=profileIds.length?await supabase.from("profiles").select("id,display_name").in("id",profileIds):{data:[]};
+ if(memberProfiles.error){feedback(dashboardFeedback,memberProfiles.error.message,"error");return;}
+ const memberNames=new Map((memberProfiles.data||[]).map(x=>[x.id,x.display_name]));
+ const assignee=$("#task-assignee"),current=assignee.value;
+ assignee.replaceChildren(new Option("Unassigned",""));
+ if(owner.data?.owner_id)assignee.add(new Option((memberNames.get(owner.data.owner_id)||"Project owner")+" (owner)",owner.data.owner_id));
+ memberIds.filter(id=>id!==owner.data?.owner_id).forEach(id=>assignee.add(new Option(memberNames.get(id)||"NAIX member",id)));
+ if([...assignee.options].some(o=>o.value===current))assignee.value=current;
  if(!canManage)return;
- const [profiles,members]=await Promise.all([
-  supabase.from("profiles").select("id,display_name").order("display_name"),
-  supabase.from("project_members").select("user_id").eq("project_id",projectId)
- ]);
- if(profiles.error||members.error){feedback(dashboardFeedback,profiles.error?.message||members.error?.message,"error");return;}
- const existing=new Set([...(members.data||[]).map(x=>x.user_id),owner.data?.owner_id]);
+ const profiles=await supabase.from("profiles").select("id,display_name").order("display_name");
+ if(profiles.error){feedback(dashboardFeedback,profiles.error.message,"error");return;}
+ const existing=new Set([...memberIds,owner.data?.owner_id]);
  const choices=(profiles.data||[]).filter(x=>!existing.has(x.id));
  const select=form.elements.user_id;select.replaceChildren(new Option("Choose an HQ member",""));
  choices.forEach(x=>select.add(new Option(x.display_name||"NAIX member",x.id)));
- const assignee=$("#task-assignee"),current=assignee.value;
- assignee.replaceChildren(new Option("Unassigned",""));
- if(owner.data?.owner_id){const ownerProfile=await supabase.from("profiles").select("display_name").eq("id",owner.data.owner_id).maybeSingle();assignee.add(new Option((ownerProfile.data?.display_name||"Project owner")+" (owner)",owner.data.owner_id));}
- choices.forEach(x=>assignee.add(new Option(x.display_name||"NAIX member",x.id)));
- const membersData=members.data||[];
- const activeChoices=(profiles.data||[]).filter(x=>existing.has(x.id)&&x.id!==owner.data?.owner_id);
- activeChoices.forEach(x=>assignee.add(new Option(x.display_name||"NAIX member",x.id)));
- if([...assignee.options].some(o=>o.value===current))assignee.value=current;
 }
 $("#resource-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,data=new FormData(form);
