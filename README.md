@@ -9,7 +9,7 @@ Phases 01–07 are implemented to varying levels; see the phase documentation fo
 - HTML, CSS and vanilla JavaScript
 - Supabase Auth and PostgreSQL with Row Level Security
 - GitHub for source control
-- Vercel for static hosting
+- GitHub Pages for static hosting
 
 ## Local setup
 Serve the repository through a local HTTP server (ES modules do not work reliably from `file://`). The browser client uses `js/config.js`, which contains only the public project URL and publishable key.
