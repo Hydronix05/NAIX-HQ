@@ -324,3 +324,26 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .task-monitor-meta{display:flex;flex-wrap:wrap;gap:6px}
 .task-overdue{border-color:rgba(212,125,115,.5);color:var(--danger)}
 @media(max-width:600px){.task-monitor-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.task-monitor-toolbar{grid-template-columns:1fr 1fr}.task-monitor-toolbar .task-search{grid-column:1/-1}.task-monitor-top{align-items:flex-start;flex-direction:column}.task-monitor-status{max-width:none;width:100%}}
+
+/* Phase 12 — attendance management */
+.attendance-self-panel{margin:16px 0}
+.attendance-today-card{display:grid;gap:14px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised)}
+.attendance-today-title{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;font-weight:600}
+.attendance-time-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;color:var(--muted);font-size:10px}
+.attendance-time-grid strong{color:var(--text);font-size:13px;font-weight:600}
+.attendance-actions{display:flex;align-items:center;gap:10px}
+.attendance-finished-note{margin:0;color:var(--muted);font-size:11px}
+.attendance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.attendance-stat{display:grid;gap:6px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.attendance-stat small{color:var(--muted);font-size:10px}
+.attendance-stat strong{font-size:21px;font-weight:600}
+.attendance-toolbar{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin:14px 0}
+.attendance-toolbar label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.attendance-toolbar input,.attendance-toolbar select{min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:11px}
+.attendance-list{display:grid;gap:8px}
+.attendance-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.attendance-row-person,.attendance-row-times{display:grid;gap:5px}
+.attendance-row-person strong{font-size:12px}
+.attendance-row-person small,.attendance-row-times span{font-size:10px;color:var(--muted)}
+.attendance-row-times{text-align:right}
+@media(max-width:600px){.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-toolbar{grid-template-columns:1fr}.attendance-row{align-items:flex-start;flex-direction:column}.attendance-row-times{text-align:left}}
