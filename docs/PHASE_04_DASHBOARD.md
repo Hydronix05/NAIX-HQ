@@ -42,3 +42,14 @@ and callback URL:
 - Added persistent dark/light theme switching and saved desktop sidebar expansion preference.
 - Kept NAIX HQ navigation, product identity, membership gates, project access, and existing Supabase/RLS behavior. CESC-specific student, chat, wallet, and CEIN features were not imported.
 - The interface update is committed, but visual and interaction testing on the live GitHub Pages deployment remains outstanding.
+
+
+## Phase 05 — Product directory
+- Added a Products page to desktop navigation and the mobile More drawer.
+- The directory reads the existing `products`, `product_memberships`, and `projects` tables under their current RLS policies.
+- HQ owner/admin sees active product team counts; regular members see only their own product-level access.
+- Project counts represent projects visible to the current user, not a global count.
+- Known links are provided for CESC Hub and NAIXBOX. Nainet and NAIX Animating links are intentionally left unconfigured pending canonical URLs.
+- The Projects page now displays the linked product name when `projects.product_id` is set.
+- No schema changes were needed because product membership and project-product relationships already exist.
+- Browser visual and role-based runtime testing remains outstanding.
