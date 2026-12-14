@@ -111,17 +111,88 @@ async function loadMembers(){
 }
 async function loadProjects(){
  const box=$("#project-list");replace(box,[el("p","empty-state","Loading projects…")]);
- const r=await supabase.from("projects").select("id,title,description,project_type,status,completion_percent,updated_at,product_id,products(name)").order("updated_at",{ascending:false});
+ $("#project-detail").hidden=true;
+ const r=await supabase.from("projects").select("id,title,description,project_type,status,completion_percent,updated_at,product_id,owner_id,products(name)").order("updated_at",{ascending:false});
  if(r.error){replace(box,[el("p","empty-state","Projects could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
  if(!r.data?.length){replace(box,[el("p","empty-state","No projects are visible to your account yet.")]);return;}
  replace(box,r.data.map(p=>{
   const card=el("article","project-card"),top=el("div","project-card-top"),copy=el("div","project-copy");
-  copy.append(el("strong","",p.title),el("small","",nice(p.project_type)+" · "+(p.products?.name||"Unassigned product")+" · Updated "+date(p.updated_at)));top.append(copy,el("span","state-tag",nice(p.status)));card.append(top);
+  copy.append(el("strong","",""),el("small","",nice(p.project_type)+" · "+(p.products?.name||"Unassigned product")+" · Updated "+date(p.updated_at)));
+  copy.querySelector("strong").textContent=p.title;
+  top.append(copy,el("span","state-tag",nice(p.status)));card.append(top);
   if(p.description)card.append(el("p","project-description",p.description));
   const track=el("div","progress-track"),fill=el("span","progress-fill");fill.style.width=Math.max(0,Math.min(100,Number(p.completion_percent)||0))+"%";track.append(fill);
-  const foot=el("div","project-progress-label");foot.append(el("span","","Completion"),el("strong","",Math.round(Number(p.completion_percent)||0)+"%"));card.append(track,foot);return card;
+  const foot=el("div","project-progress-label");foot.append(el("span","","Completion"),el("strong","",Math.round(Number(p.completion_percent)||0)+"%"));card.append(track,foot);
+  const open=el("button","project-open-button","Open collaboration space");open.type="button";open.addEventListener("click",()=>openProject(p));card.append(open);return card;
  }));
 }
+async function openProject(project){
+ const panel=$("#project-detail");panel.hidden=false;
+ $("#project-detail-title").textContent=project.title;$("#project-detail-description").textContent=project.description||"No description provided.";
+ replace($("#project-detail-meta"),[el("span","state-tag",nice(project.status)),el("span","state-tag",nice(project.project_type)),el("span","state-tag",Math.round(Number(project.completion_percent)||0)+"% complete")]);
+ panel.dataset.projectId=project.id;
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+ await Promise.all([loadProjectResources(project.id),loadProjectTeam(project.id),loadProjectComments(project.id),loadCollaboratorChoices(project.id)]);
+}
+async function loadProjectResources(id){
+ const box=$("#project-resources");replace(box,[el("p","empty-state","Loading resources…")]);
+ const r=await supabase.from("project_links").select("id,label,url,resource_type,created_at").eq("project_id",id).order("created_at",{ascending:false});
+ if(r.error){replace(box,[el("p","empty-state","Resources could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ if(!r.data?.length){replace(box,[el("p","empty-state","No resources shared yet.")]);return;}
+ replace(box,r.data.map(x=>{const row=el("div","project-resource-row"),a=el("a","",x.label);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";row.append(a,el("small","",nice(x.resource_type)));return row;}));
+}
+async function loadProjectTeam(id){
+ const box=$("#project-team");replace(box,[el("p","empty-state","Loading team…")]);
+ const r=await supabase.from("project_members").select("id,user_id,permission_level,profiles(display_name)").eq("project_id",id);
+ if(r.error){replace(box,[el("p","empty-state","Team could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ const rows=r.data||[];
+ const owner=await supabase.from("projects").select("owner_id").eq("id",id).maybeSingle();
+ if(owner.data)rows.unshift({user_id:owner.data.owner_id,permission_level:"owner",profiles:{display_name:owner.data.owner_id===user.id?"You (owner)":"Project owner"}});
+ if(!rows.length){replace(box,[el("p","empty-state","No collaborators listed.")]);return;}
+ replace(box,rows.map(m=>{const row=el("div","project-team-row");row.append(el("strong","",m.profiles?.display_name||"NAIX member"),el("span","state-tag",nice(m.permission_level)));return row;}));
+}
+async function loadProjectComments(id){
+ const box=$("#project-comments");replace(box,[el("p","empty-state","Loading discussion…")]);
+ const r=await supabase.from("project_comments").select("id,author_id,body,created_at,profiles(display_name)").eq("project_id",id).order("created_at",{ascending:true}).limit(100);
+ if(r.error){replace(box,[el("p","empty-state","Discussion could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ if(!r.data?.length){replace(box,[el("p","empty-state","No discussion yet. Start the conversation.")]);return;}
+ replace(box,r.data.map(c=>{const item=el("article","project-comment"),head=el("div","project-comment-head");head.append(el("strong","",c.profiles?.display_name||"NAIX member"),el("small","",date(c.created_at)));item.append(head,el("p","",c.body));return item;}));
+}
+async function loadCollaboratorChoices(projectId){
+ const form=$("#collaborator-form"),hint=$("#collaborator-hint"),admin=["owner","admin"].includes(membership.role);
+ const owner=await supabase.from("projects").select("owner_id").eq("id",projectId).maybeSingle();
+ const canManage=admin||owner.data?.owner_id===user.id;
+ form.hidden=!canManage;hint.hidden=canManage;
+ if(!canManage)return;
+ const [profiles,members]=await Promise.all([
+  supabase.from("profiles").select("id,display_name").order("display_name"),
+  supabase.from("project_members").select("user_id").eq("project_id",projectId)
+ ]);
+ if(profiles.error||members.error){feedback(dashboardFeedback,profiles.error?.message||members.error?.message,"error");return;}
+ const existing=new Set([...(members.data||[]).map(x=>x.user_id),owner.data?.owner_id]);
+ const choices=(profiles.data||[]).filter(x=>!existing.has(x.id));
+ const select=form.elements.user_id;select.replaceChildren(new Option("Choose an HQ member",""));
+ choices.forEach(x=>select.add(new Option(x.display_name||"NAIX member",x.id)));
+}
+$("#resource-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,data=new FormData(form);
+ const raw=String(data.get("url")||"").trim();let url;
+ try{url=new URL(raw);if(!["https:","http:"].includes(url.protocol))throw new Error();}catch{feedback(dashboardFeedback,"Enter a valid http or https resource link.","error");return;}
+ const r=await supabase.from("project_links").insert({project_id:id,label:String(data.get("label")).trim(),url:url.href,resource_type:String(data.get("resource_type")),created_by:user.id});
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}form.reset();feedback(dashboardFeedback,"Resource added.","success");loadProjectResources(id);
+});
+$("#collaborator-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,data=new FormData(form);
+ const r=await supabase.from("project_members").insert({project_id:id,user_id:String(data.get("user_id")),permission_level:String(data.get("permission_level")),invited_by:user.id});
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}form.reset();feedback(dashboardFeedback,"Collaborator added.","success");await Promise.all([loadProjectTeam(id),loadCollaboratorChoices(id)]);
+});
+$("#project-comment-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,body=String(new FormData(form).get("body")||"").trim();
+ if(!body)return;
+ const r=await supabase.from("project_comments").insert({project_id:id,author_id:user.id,body});
+ if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}form.reset();feedback(dashboardFeedback,"Comment posted.","success");loadProjectComments(id);
+});
+$("#project-detail-close").addEventListener("click",()=>{$("#project-detail").hidden=true;});
 async function loadNotifications(){
  const box=$("#notification-list");replace(box,[el("p","empty-state","Loading notifications…")]);
  const r=await supabase.from("notifications").select("id,title,body,target_url,read_at,created_at").order("created_at",{ascending:false}).limit(50);
