@@ -120,12 +120,12 @@ async function loadMembers(){
  const memberships=m.data||[],profiles=p.data||[],map=new Map(memberships.map(x=>[x.user_id,x])),recordMap=new Map((records.data||[]).map(x=>[x.user_id,x]));
  const active=memberships.filter(x=>x.status==="active"),names=new Map(profiles.map(x=>[x.id,x.display_name||"NAIX member"]));
  const summary=$("#employee-summary");
- if(summary)replace(summary,[
+ if(summary){summary.hidden=!admin;replace(summary,[
   ["Total accounts",memberships.length],
   ["Active",memberships.filter(x=>x.status==="active").length],
   ["Pending",memberships.filter(x=>x.status==="pending").length],
   ["Suspended",memberships.filter(x=>x.status==="suspended").length]
- ].map(([label,value])=>{const card=el("div","employee-stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));
+ ].map(([label,value])=>{const card=el("div","employee-stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));}
  const search=$("#employee-search");const query=(search?.value||"").trim().toLowerCase();
  const filtered=profiles.filter(profile=>{
   const m=map.get(profile.id),record=recordMap.get(profile.id);
