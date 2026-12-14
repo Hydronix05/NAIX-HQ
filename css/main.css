@@ -235,3 +235,30 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .project-history-form input,.project-history-form textarea{width:100%;min-width:0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised);color:var(--text);font:inherit}
 .project-history-form button{justify-self:start}.history-progress{margin:8px 0 12px}
 @media(max-width:760px){.project-history-grid{grid-template-columns:1fr}.history-item{flex-direction:column}.history-meta{width:100%;flex-direction:row;justify-content:space-between;align-items:center}.history-meta small{text-align:left}}
+
+/* Phase 08 — internal communications */
+.communication-layout{display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);gap:16px;min-height:620px}
+.communication-sidebar,.communication-main{min-width:0;border:1px solid var(--border);border-radius:16px;background:var(--surface);overflow:hidden}
+.communication-sidebar{display:flex;flex-direction:column;gap:16px;padding:16px}
+.communication-side-section{display:grid;gap:10px;min-width:0}
+.comm-side-heading h3{margin:0;font-size:.98rem}
+.comm-list{display:grid;gap:6px;max-height:220px;overflow:auto}
+.comm-list-item{display:grid;gap:4px;text-align:left;border:1px solid transparent;border-radius:10px;padding:10px 12px;background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.comm-list-item:hover,.comm-list-item.active{background:var(--surface-raised);border-color:var(--border)}
+.comm-list-item strong{font-size:.88rem}.comm-list-item small{font-size:.76rem;color:var(--muted)}
+.comm-create-form{display:grid;gap:8px}
+.comm-create-form input,.comm-create-form select,.comm-message-form textarea{width:100%;min-width:0;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-raised);color:var(--text);font:inherit}
+.comm-create-form button,.comm-message-form button{border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:white;font:inherit;font-weight:600;cursor:pointer}
+.communication-main{display:flex;flex-direction:column;min-height:620px}
+.comm-chat-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px;border-bottom:1px solid var(--border)}
+.comm-chat-header h2{margin:0;font-size:1.12rem}.comm-chat-header p{margin:5px 0 0;color:var(--muted);font-size:.84rem}
+.comm-messages{display:flex;flex:1;flex-direction:column;gap:12px;padding:18px;overflow:auto;max-height:540px;min-height:300px}
+.comm-message{max-width:min(78%,620px);align-self:flex-start;padding:11px 13px;border:1px solid var(--border);border-radius:13px;background:var(--surface-raised);overflow-wrap:anywhere}
+.comm-message-own{align-self:flex-end;border-color:var(--accent);background:var(--accent-soft)}
+.comm-message-head{display:flex;align-items:center;gap:12px;justify-content:space-between}.comm-message-head strong{font-size:.82rem}.comm-message-head time{color:var(--muted);font-size:.72rem}
+.comm-message p{margin:7px 0 0;font-size:.92rem;white-space:pre-wrap}
+.comm-message-form{display:flex;align-items:flex-end;gap:10px;padding:14px;border-top:1px solid var(--border)}
+.comm-message-form textarea{resize:vertical;min-height:46px;max-height:140px;flex:1}
+.comm-message-form button{min-height:46px}
+@media(max-width:900px){.communication-layout{grid-template-columns:1fr}.communication-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.communication-main{min-height:520px}}
+@media(max-width:560px){.communication-sidebar{grid-template-columns:1fr}.comm-chat-header{align-items:flex-start;flex-direction:column}.comm-message{max-width:92%}.comm-message-form{align-items:stretch;flex-direction:column}.comm-message-form button{align-self:flex-end}}
