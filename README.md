@@ -3,7 +3,7 @@
 NAIX HQ is the private online workspace for NAIX Studio members.
 
 ## Development status
-Phases 01–16 are implemented to varying levels; see the phase documentation for verification limits.
+Phases 01–18 are implemented to varying levels; see the phase documentation for verification limits.
 
 ## Technology
 - HTML, CSS and vanilla JavaScript
@@ -137,3 +137,14 @@ Project creation and task management are already present in the current applicat
 - Product create/update is restricted by RLS to active HQ owners/admins. Existing product membership policies remain product-scoped; active HQ membership is enforced by a database trigger.
 - Product create/update and team assignment/updates are recorded in `hq_admin_audit`.
 - See [Phase 16 documentation](docs/PHASE_16_PRODUCT_ADMINISTRATION.md).
+
+
+## Phase 18 — Organizational Tools
+- Adds a department directory with department leads and member assignments.
+- Active HQ owner/admin users can create, archive/reactivate departments and manage department membership.
+- Adds shared HQ events for meetings, workshops, deadlines, holidays and general scheduling.
+- Members can RSVP for themselves; event creators and HQ owner/admin users can manage event records.
+- Adds four RLS-protected tables with validation constraints, indexes and private updated-at triggers.
+- Adds the Organizational Tools page to desktop and mobile navigation.
+- Event invitations, recurring events and a calendar grid remain deferred.
+- See [Phase 18 documentation](docs/PHASE_18_ORGANIZATIONAL_TOOLS.md).
