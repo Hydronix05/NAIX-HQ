@@ -143,20 +143,27 @@ async function loadProjectResources(id){
 }
 async function loadProjectTeam(id){
  const box=$("#project-team");replace(box,[el("p","empty-state","Loading team…")]);
- const r=await supabase.from("project_members").select("id,user_id,permission_level,profiles(display_name)").eq("project_id",id);
+ const r=await supabase.from("project_members").select("id,user_id,permission_level").eq("project_id",id);
  if(r.error){replace(box,[el("p","empty-state","Team could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
  const rows=r.data||[];
+ const ids=rows.map(x=>x.user_id);
+ const profiles=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[]};
+ const names=new Map((profiles.data||[]).map(x=>[x.id,x.display_name]));
+ rows.forEach(x=>x.display_name=names.get(x.user_id)||"NAIX member");
  const owner=await supabase.from("projects").select("owner_id").eq("id",id).maybeSingle();
- if(owner.data)rows.unshift({user_id:owner.data.owner_id,permission_level:"owner",profiles:{display_name:owner.data.owner_id===user.id?"You (owner)":"Project owner"}});
+ if(owner.data)rows.unshift({user_id:owner.data.owner_id,permission_level:"owner",display_name:owner.data.owner_id===user.id?"You (owner)":"Project owner"});
  if(!rows.length){replace(box,[el("p","empty-state","No collaborators listed.")]);return;}
- replace(box,rows.map(m=>{const row=el("div","project-team-row");row.append(el("strong","",m.profiles?.display_name||"NAIX member"),el("span","state-tag",nice(m.permission_level)));return row;}));
+ replace(box,rows.map(m=>{const row=el("div","project-team-row");row.append(el("strong","",m.display_name||"NAIX member"),el("span","state-tag",nice(m.permission_level)));return row;}));
 }
 async function loadProjectComments(id){
  const box=$("#project-comments");replace(box,[el("p","empty-state","Loading discussion…")]);
- const r=await supabase.from("project_comments").select("id,author_id,body,created_at,profiles(display_name)").eq("project_id",id).order("created_at",{ascending:true}).limit(100);
+ const r=await supabase.from("project_comments").select("id,author_id,body,created_at").eq("project_id",id).order("created_at",{ascending:true}).limit(100);
  if(r.error){replace(box,[el("p","empty-state","Discussion could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
  if(!r.data?.length){replace(box,[el("p","empty-state","No discussion yet. Start the conversation.")]);return;}
- replace(box,r.data.map(c=>{const item=el("article","project-comment"),head=el("div","project-comment-head");head.append(el("strong","",c.profiles?.display_name||"NAIX member"),el("small","",date(c.created_at)));item.append(head,el("p","",c.body));return item;}));
+ const ids=[...new Set(r.data.map(x=>x.author_id))];
+ const profiles=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[]};
+ const names=new Map((profiles.data||[]).map(x=>[x.id,x.display_name]));
+ replace(box,r.data.map(c=>{const item=el("article","project-comment"),head=el("div","project-comment-head");head.append(el("strong","",names.get(c.author_id)||"NAIX member"),el("small","",date(c.created_at)));item.append(head,el("p","",c.body));return item;}));
 }
 async function loadCollaboratorChoices(projectId){
  const form=$("#collaborator-form"),hint=$("#collaborator-hint"),admin=["owner","admin"].includes(membership.role);
