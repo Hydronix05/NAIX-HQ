@@ -35,3 +35,10 @@ and callback URL:
 - [ ] Pending and suspended accounts do not enter the dashboard.
 - [ ] Sign-out clears the session and returns to the sign-in screen.
 - [ ] Test on mobile width and desktop width.
+
+
+## Shared design system adaptation
+- Reused the CESC Hub interface patterns in an HQ-specific shell: fixed translucent header, collapsible 68px/220px desktop sidebar, active navigation states, notification badges, profile dropdown, and mobile five-item bottom navigation with a More drawer.
+- Added persistent dark/light theme switching and saved desktop sidebar expansion preference.
+- Kept NAIX HQ navigation, product identity, membership gates, project access, and existing Supabase/RLS behavior. CESC-specific student, chat, wallet, and CEIN features were not imported.
+- The interface update is committed, but visual and interaction testing on the live GitHub Pages deployment remains outstanding.
