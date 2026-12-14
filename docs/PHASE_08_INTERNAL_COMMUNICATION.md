@@ -15,6 +15,7 @@
 - `hq_direct_conversations`
 - `hq_direct_messages`
 - All tables have RLS enabled and anon privileges revoked.
+- Active HQ members can discover active member profiles for starting conversations; pending and suspended members are not included.
 - The two message tables are included in the existing `supabase_realtime` publication.
 - Conversation pairs are unique and self-conversations are prohibited.
 - Direct messages require both participants to have active HQ membership when sending.
