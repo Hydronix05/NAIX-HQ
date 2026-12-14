@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -591,6 +591,39 @@ $("#communication-channel-form").addEventListener("submit",async e=>{
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
  form.reset();activeComm={kind:"channel",id:r.data.id};await loadCommunication();feedback(dashboardFeedback,"Channel created.","success");
 });
+function attendanceTime(value){return value?new Intl.DateTimeFormat("en-BD",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Dhaka"}).format(new Date(value)):"—";}
+async function loadAttendance(){
+ const self=$("#attendance-self-panel"),list=$("#attendance-list"),summary=$("#attendance-summary"),admin=["owner","admin"].includes(membership.role);
+ replace(self,[el("p","empty-state","Loading today’s attendance…")]);replace(list,[el("p","empty-state","Loading attendance history…")]);
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const [mine,all,profiles]=await Promise.all([
+  supabase.from("attendance_records").select("id,user_id,attendance_date,check_in_at,check_out_at,created_at").eq("attendance_date",today).maybeSingle(),
+  admin?supabase.from("attendance_records").select("id,user_id,attendance_date,check_in_at,check_out_at,created_at").order("attendance_date",{ascending:false}).limit(500):Promise.resolve({data:[],error:null}),
+  admin?supabase.from("profiles").select("id,display_name"):Promise.resolve({data:[],error:null})
+ ]);
+ if(mine.error||all.error||profiles.error){replace(self,[el("p","empty-state","Attendance could not be loaded.")]);replace(list,[]);feedback(dashboardFeedback,mine.error?.message||all.error?.message||profiles.error?.message,"error");return;}
+ const record=mine.data;
+ replace(self,[]);
+ const panel=el("div","attendance-today-card");
+ const title=el("div","attendance-today-title");title.append(el("div","", "Today · "+date(today)),el("span",record?(record.check_out_at?"state-tag":"state-tag state-active"):"state-tag",record?(record.check_out_at?"Completed":"Checked in"):"Not checked in"));panel.append(title);
+ const times=el("div","attendance-time-grid");times.append(el("div","", "Check-in"),el("strong","",record?attendanceTime(record.check_in_at):"—"),el("div","", "Check-out"),el("strong","",record?.check_out_at?attendanceTime(record.check_out_at):"—"));panel.append(times);
+ const actions=el("div","attendance-actions");
+ if(!record){const btn=el("button","primary-button","Check in");btn.type="button";btn.addEventListener("click",async()=>{btn.disabled=true;const r=await supabase.from("attendance_records").insert({user_id:user.id});if(r.error){btn.disabled=false;feedback(dashboardFeedback,r.error.message,"error");return;}feedback(dashboardFeedback,"Check-in recorded by NAIX HQ.","success");await loadAttendance();});actions.append(btn);}
+ else if(!record.check_out_at){const btn=el("button","primary-button","Check out");btn.type="button";btn.addEventListener("click",async()=>{btn.disabled=true;const r=await supabase.from("attendance_records").update({check_out_at:new Date().toISOString()}).eq("id",record.id).is("check_out_at",null);if(r.error){btn.disabled=false;feedback(dashboardFeedback,r.error.message,"error");return;}feedback(dashboardFeedback,"Check-out recorded by NAIX HQ.","success");await loadAttendance();});actions.append(btn);}
+ else actions.append(el("p","attendance-finished-note","Your attendance for today is complete."));
+ panel.append(actions);self.append(panel);
+ const days=Number($("#attendance-range").value||30),cutoff=new Date();cutoff.setDate(cutoff.getDate()-days+1);const from=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(cutoff);
+ const history=admin?all.data||[]:(await supabase.from("attendance_records").select("id,user_id,attendance_date,check_in_at,check_out_at,created_at").eq("user_id",user.id).gte("attendance_date",from).order("attendance_date",{ascending:false}).limit(100)).data||[];
+ const profileMap=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||"HQ member"]));
+ const selected=admin?history.filter(x=>x.attendance_date>=from):history;
+ const uniqueDays=new Set(selected.map(x=>x.attendance_date)).size,checkedOut=selected.filter(x=>x.check_out_at).length;
+ replace(summary,[["Records",selected.length],["Days recorded",uniqueDays],["Completed",checkedOut],["Open sessions",selected.length-checkedOut]].map(([k,v])=>{const c=el("div","attendance-stat");c.append(el("small","",k),el("strong","",String(v)));return c;}));
+ const q=$("#attendance-search").value.trim().toLowerCase();const rows=selected.filter(x=>!admin||!q||(profileMap.get(x.user_id)||"").toLowerCase().includes(q));
+ if(!rows.length){replace(list,[el("p","empty-state",selected.length?"No records match that search.":"No attendance records in this period.")]);return;}
+ replace(list,rows.map(row=>{const card=el("article","attendance-row"),left=el("div","attendance-row-person"),name=admin?(profileMap.get(row.user_id)||"HQ member"):"Your attendance";left.append(el("strong","",name),el("small","",date(row.attendance_date)));const right=el("div","attendance-row-times");right.append(el("span","", "In · "+attendanceTime(row.check_in_at)),el("span","", "Out · "+(row.check_out_at?attendanceTime(row.check_out_at):"Still checked in")));card.append(left,right);return card;}));
+}
+$("#attendance-range").addEventListener("change",loadAttendance);
+$("#attendance-search").addEventListener("input",()=>{if(["owner","admin"].includes(membership.role))loadAttendance();});
 function stopDashboardRealtime(){
  if(dashboardRealtime){supabase.removeChannel(dashboardRealtime);dashboardRealtime=null;}
 }
@@ -599,6 +632,7 @@ function startDashboardRealtime(){
  dashboardRealtime=supabase.channel("naix-hq-dashboard-live")
   .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"attendance_records"},()=>{if(!$("#page-attendance").hidden)loadAttendance();})
   .subscribe();
 }
 function stopNotificationRealtime(){
