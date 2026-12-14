@@ -388,3 +388,22 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .finance-income{font-size:12px;color:#7ebf9b;white-space:nowrap}
 .finance-expense{font-size:12px;color:var(--danger);white-space:nowrap}
 @media(max-width:700px){.finance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-grid{grid-template-columns:1fr}}
+
+/* Phase 15 — HQ administration */
+.hq-admin-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.hq-admin-stat{display:grid;gap:6px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.hq-admin-stat small{font-size:10px;color:var(--muted)}
+.hq-admin-stat strong{font-size:22px;font-weight:600}
+.hq-admin-list{display:grid;gap:8px}
+.hq-admin-row,.hq-admin-audit-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.hq-admin-copy{display:grid;gap:5px;min-width:0}
+.hq-admin-copy strong{font-size:12px;overflow-wrap:anywhere}
+.hq-admin-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.hq-admin-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.hq-admin-role{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.hq-settings-form{display:grid;gap:12px;max-width:620px}
+.hq-settings-form label{display:grid;gap:6px;color:var(--muted);font-size:11px}
+.hq-settings-form input,.hq-settings-form select,.hq-settings-form textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.hq-settings-form input:disabled,.hq-settings-form select:disabled,.hq-settings-form textarea:disabled{opacity:.7}
+.hq-admin-audit-row time{font-size:10px;color:var(--muted);white-space:nowrap}
+@media(max-width:700px){.hq-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.hq-admin-row,.hq-admin-audit-row{align-items:flex-start;flex-direction:column}.hq-admin-actions{width:100%}}
