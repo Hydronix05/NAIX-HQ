@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 const $ = (s) => document.querySelector(s);
-let supabase, isSignUp = false, busy = false, user = null, membership = null, unread = 0, commRealtime = null, activeComm = { kind: "channel", id: null };
+let supabase, isSignUp = false, busy = false, user = null, membership = null, unread = 0, commRealtime = null, notificationRealtime = null, notificationFilter = "all", activeComm = { kind: "channel", id: null };
 const authView=$("#auth-view"), workspaceView=$("#workspace-view"), welcomeView=$("#welcome-view"), dashboard=$("#dashboard-view"), footer=$("#public-footer");
 const authForm=$("#auth-form"), authSubmit=$("#auth-submit"), authName=$("#display-name"), authEmail=$("#auth-email"), authPassword=$("#auth-password"), authFeedback=$("#auth-feedback");
 const dashboardFeedback=$("#dashboard-feedback");
@@ -38,21 +38,34 @@ function renderActivity(rows){
 }
 async function loadOverview(){
  const admin=["owner","admin"].includes(membership.role);
- const tasks=[
+ const now=new Date().toISOString();
+ const queries=[
   supabase.from("projects").select("id,title,status,completion_percent").order("updated_at",{ascending:false}).limit(100),
   supabase.from("products").select("id,slug,name,description,is_active").order("name"),
   supabase.from("notifications").select("id",{count:"exact",head:true}).is("read_at",null),
-  supabase.from("activity_events").select("id,event_type,entity_type,created_at").order("created_at",{ascending:false}).limit(6)
+  supabase.from("activity_events").select("id,event_type,entity_type,created_at,metadata").order("created_at",{ascending:false}).limit(8),
+  supabase.from("tasks").select("id",{count:"exact",head:true}).neq("status","completed"),
+  supabase.from("tasks").select("id",{count:"exact",head:true}).neq("status","completed").lt("due_at",now).not("due_at","is",null),
+  supabase.from("tasks").select("id",{count:"exact",head:true}).eq("status","completed")
  ];
- if(admin)tasks.push(supabase.from("hq_memberships").select("id",{count:"exact",head:true}));
- const r=await Promise.all(tasks),[projects,products,notices,activity,members]=r;
- const failed=r.find(x=>x.error);if(failed)feedback(dashboardFeedback,failed.error.message,"error");
+ if(admin)queries.push(supabase.from("hq_memberships").select("id",{count:"exact",head:true}).eq("status","active"));
+ const results=await Promise.all(queries);
+ const [projects,products,notices,activity,openTasks,overdueTasks,completedTasks,members]=results;
+ const failed=results.find(x=>x.error);if(failed)feedback(dashboardFeedback,failed.error.message,"error");
  unread=notices.count||0;unreadBadge();
- const metrics=[["Projects you can access",projects.data?.length??"—"],["Unread notifications",unread]];
- if(admin)metrics.push(["HQ memberships",members?.count??"—"]);
+ const metrics=[
+  ["Projects",projects.data?.length??"—"],
+  ["Open tasks",openTasks.count??"—"],
+  ["Overdue tasks",overdueTasks.count??"—"],
+  ["Completed tasks",completedTasks.count??"—"],
+  ["Products",products.data?.length??"—"],
+  ["Unread notifications",unread]
+ ];
+ if(admin)metrics.push(["Active HQ members",members?.count??"—"]);
  replace($("#overview-metrics"),metrics.map(([label,value])=>{const card=el("article","metric-card");card.append(el("span","metric-label",label),el("strong","metric-value",String(value)));return card;}));
  renderProducts(products.data||[]);renderActivity(activity.data||[]);
 }
+
 async function loadProducts(){
  const box=$("#product-directory");replace(box,[el("p","empty-state","Loading product directory…")]);
  const admin=["owner","admin"].includes(membership.role);
@@ -456,20 +469,54 @@ $("#communication-channel-form").addEventListener("submit",async e=>{
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
  form.reset();activeComm={kind:"channel",id:r.data.id};await loadCommunication();feedback(dashboardFeedback,"Channel created.","success");
 });
+function stopNotificationRealtime(){
+ if(notificationRealtime){supabase.removeChannel(notificationRealtime);notificationRealtime=null;}
+}
+function startNotificationRealtime(){
+ stopNotificationRealtime();
+ notificationRealtime=supabase.channel("naix-hq-notifications-"+user.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"user_id=eq."+user.id},async()=>{
+   const count=await supabase.from("notifications").select("id",{count:"exact",head:true}).is("read_at",null);
+   if(!count.error){unread=count.count||0;unreadBadge();}
+   if(!$("#page-notifications").hidden)loadNotifications();
+   if(!$("#page-overview").hidden)loadOverview();
+  }).subscribe();
+}
 async function loadNotifications(){
- const box=$("#notification-list");replace(box,[el("p","empty-state","Loading notifications…")]);
- const r=await supabase.from("notifications").select("id,title,body,target_url,read_at,created_at").order("created_at",{ascending:false}).limit(50);
- if(r.error){replace(box,[el("p","empty-state","Notifications could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
- unread=(r.data||[]).filter(n=>!n.read_at).length;unreadBadge();
- if(!r.data?.length){replace(box,[el("p","empty-state","You're all caught up. No notifications yet.")]);return;}
- replace(box,r.data.map(n=>{
+ const box=$("#notification-list");
+ replace(box,[el("p","empty-state","Loading notifications…")]);
+ const [r,count]=await Promise.all([
+  supabase.from("notifications").select("id,title,body,target_url,read_at,created_at").order("created_at",{ascending:false}).limit(100),
+  supabase.from("notifications").select("id",{count:"exact",head:true}).is("read_at",null)
+ ]);
+ if(r.error||count.error){feedback(dashboardFeedback,r.error?.message||count.error?.message,"error");replace(box,[el("p","empty-state","Notifications could not be loaded.")]);return;}
+ unread=count.count||0;unreadBadge();
+ const rows=r.data||[];
+ const filtered=rows.filter(n=>notificationFilter==="all"||(notificationFilter==="unread"?!n.read_at:!!n.read_at));
+ const countLabel=el("span","notification-count",unread+" unread");
+ $("#notification-unread-summary").replaceChildren(countLabel);
+ $("#notification-mark-all").disabled=!unread;
+ if(!filtered.length){replace(box,[el("p","empty-state",rows.length?"No notifications match this filter.":"You're all caught up. No notifications yet.")]);return;}
+ replace(box,filtered.map(n=>{
   const card=el("article",n.read_at?"notification-row":"notification-row notification-unread"),copy=el("div","notification-copy"),actions=el("div","notification-actions");
   copy.append(el("strong","",n.title),el("p","",n.body||"You have a new update."),el("small","",date(n.created_at)));
-  if(!n.read_at){const b=el("button","text-button","Mark read");b.type="button";b.addEventListener("click",async()=>{b.disabled=true;const u=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(u.error){b.disabled=false;feedback(dashboardFeedback,u.error.message,"error");return;}loadNotifications();});actions.append(b);}else actions.append(el("span","read-label","Read"));
-  if(n.target_url){try{const u=new URL(n.target_url,location.href);if(["https:","http:"].includes(u.protocol)){const a=el("a","notification-link","Open");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";actions.append(a);}}catch{}}
+  if(!n.read_at){
+   const b=el("button","text-button","Mark read");b.type="button";
+   b.addEventListener("click",async()=>{b.disabled=true;const u=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(u.error){b.disabled=false;feedback(dashboardFeedback,u.error.message,"error");return;}await loadNotifications();});
+   actions.append(b);
+  }else actions.append(el("span","read-label","Read"));
+  if(n.target_url){try{const u=new URL(n.target_url,location.href);if(["https:","http:"].includes(u.protocol)){const link=el("a","notification-link","Open");link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";actions.append(link);}}catch{}}
   card.append(copy,actions);return card;
  }));
 }
+$("#notification-filter").addEventListener("change",e=>{notificationFilter=e.target.value;loadNotifications();});
+$("#notification-mark-all").addEventListener("click",async()=>{
+ const button=$("#notification-mark-all");button.disabled=true;
+ const r=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",user.id).is("read_at",null);
+ if(r.error){button.disabled=false;feedback(dashboardFeedback,r.error.message,"error");return;}
+ await loadNotifications();
+});
+
 async function loadMember(account){
  user=account;
  const [p,m]=await Promise.all([
@@ -483,11 +530,11 @@ async function loadMember(account){
  $("#member-name").textContent=name;$("#member-role").textContent=membership.role;$("#member-status").textContent=membership.status;
  if(membership.status!=="active"){showAccount();$("#workspace-heading").textContent=membership.status==="suspended"?"Access suspended":"Access pending";$("#workspace-message").textContent=membership.status==="suspended"?"Your HQ access is currently suspended. Contact the HQ owner if you believe this is a mistake.":"Your account was created successfully. An HQ administrator must approve your membership.";status("pending","Account verified",membership.status==="suspended"?"Your membership is suspended.":"Your membership is awaiting approval.");return;}
  $("#sidebar-role").textContent=membership.role.toUpperCase();$("#sidebar-name").textContent=name;$("#sidebar-email").textContent=account.email||"";$("#header-name").textContent=name;$("#header-avatar").textContent=(name[0]||"N").toUpperCase();$("#dropdown-name").textContent=name;$("#dropdown-email").textContent=account.email||"";$("#dropdown-role").textContent=membership.role.toUpperCase()+" · ACTIVE";
- status("ready","Membership active","Your account is authenticated and your HQ access is active.");showDashboard();await loadOverview();setPage("overview");
+ status("ready","Membership active","Your account is authenticated and your HQ access is active.");showDashboard();startNotificationRealtime();await loadOverview();setPage("overview");
 }
 async function signOut(){
  const r=await supabase.auth.signOut();if(r.error){feedback(authFeedback,r.error.message,"error");feedback(dashboardFeedback,r.error.message,"error");return;}
- stopCommunicationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();authForm.reset();feedback(authFeedback,"You have been signed out.","success");status("setup","Signed out","Sign in to continue to NAIX HQ.");
+ stopCommunicationRealtime();stopNotificationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();authForm.reset();feedback(authFeedback,"You have been signed out.","success");status("setup","Signed out","Sign in to continue to NAIX HQ.");
 }
 $("#auth-mode-toggle").addEventListener("click",()=>{if(busy)return;isSignUp=!isSignUp;feedback(authFeedback,"","info");updateMode();});
 authForm.addEventListener("submit",async e=>{
@@ -508,7 +555,7 @@ async function start(){
   status("ready","Connected to NAIX HQ","Checking your account…");
   const r=await supabase.auth.getSession();if(r.error)throw r.error;
   if(r.data.session?.user)await loadMember(r.data.session.user);else{showAuth();status("setup","Sign in required","Your workspace is ready for authentication.");}
-  supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"){stopCommunicationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();status("setup","Signed out","Sign in to continue to NAIX HQ.");}else if(event==="SIGNED_IN"&&s?.user)queueMicrotask(()=>loadMember(s.user));});
+  supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"){stopCommunicationRealtime();stopNotificationRealtime();user=null;membership=null;activeComm={kind:"channel",id:null};showAuth();status("setup","Signed out","Sign in to continue to NAIX HQ.");}else if(event==="SIGNED_IN"&&s?.user)queueMicrotask(()=>loadMember(s.user));});
  }catch(error){showAuth();status("error","Setup could not finish",error.message||"Check your connection and refresh.");feedback(authFeedback,"NAIX HQ could not connect to Supabase. Please try again later.","error");}
 }
 updateMode();initShell();start();
