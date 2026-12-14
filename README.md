@@ -35,3 +35,8 @@ The authenticated dashboard includes overview metrics, product portfolio, member
 - Adds known product and repository links for CESC Hub and NAIXBOX. Other product links remain unconfigured until their canonical URLs are confirmed.
 - Project cards now identify their linked product where one is assigned.
 - No new database tables, policies, grants, or privileged credentials were added.
+
+
+## Current phase
+
+Phase 06 — Project Collaboration & Resources. See [Phase 06 documentation](docs/PHASE_06_PROJECT_COLLABORATION.md).
