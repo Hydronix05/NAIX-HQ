@@ -40,3 +40,11 @@ The authenticated dashboard includes overview metrics, product portfolio, member
 ## Current phase
 
 Phase 06 — Project Collaboration & Resources. See [Phase 06 documentation](docs/PHASE_06_PROJECT_COLLABORATION.md).
+
+
+## Phase 07 — Project Creation & Task Management
+- Members can create projects with product association, type, description, and visibility.
+- Project Editors, owners, and HQ admins can add tasks, assign active project collaborators, set priority and due date, and update task status.
+- Project completion is recalculated automatically from completed tasks.
+- Database triggers validate active HQ membership for project collaborators and task assignees.
+- See [Phase 07 documentation](docs/PHASE_07_PROJECT_TASKS.md).
