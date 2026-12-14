@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -624,6 +624,47 @@ async function loadAttendance(){
 }
 $("#attendance-range").addEventListener("change",loadAttendance);
 $("#attendance-search").addEventListener("input",()=>{if(["owner","admin"].includes(membership.role))loadAttendance();});
+async function loadPerformance(){
+ const box=$("#xp-history"),summary=$("#xp-summary"),admin=["owner","admin"].includes(membership.role);
+ replace(box,[el("p","empty-state","Loading XP history…")]);
+ const monthStart=new Date();monthStart.setDate(1);monthStart.setHours(0,0,0,0);
+ const [mine,month,taskStats]=await Promise.all([
+  supabase.from("xp_ledger").select("id,user_id,amount,reason,reference_type,reference_id,awarded_by,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100),
+  supabase.from("xp_ledger").select("amount").eq("user_id",user.id).gte("created_at",monthStart.toISOString()),
+  supabase.from("tasks").select("id,status").eq("assigned_to",user.id)
+ ]);
+ const failed=[mine,month,taskStats].find(x=>x.error);
+ if(failed){replace(box,[el("p","empty-state","Performance data could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
+ const total=(mine.data||[]).reduce((n,x)=>n+x.amount,0),thisMonth=(month.data||[]).reduce((n,x)=>n+x.amount,0),completed=(taskStats.data||[]).filter(x=>x.status==="completed").length,assigned=(taskStats.data||[]).length;
+ replace(summary,[
+  ["Total XP",total,"Lifetime ledger balance"],
+  ["This month",thisMonth,"XP recorded this month"],
+  ["Tasks completed",completed,"Assigned tasks completed"],
+  ["Assigned tasks",assigned,"Tasks assigned to you"]
+ ].map(([label,value,detail])=>{const card=el("div","xp-stat");card.append(el("small","",label),el("strong","",String(value)),el("span","",detail));return card;}));
+ const rows=mine.data||[];
+ if(!rows.length)replace(box,[el("p","empty-state","No XP has been recorded yet. Complete an assigned task to earn your first contribution points.")]);
+ else replace(box,rows.map(row=>{const card=el("article","xp-history-row"),left=el("div","xp-history-copy"),amount=el("strong",row.amount>=0?"xp-positive":"xp-negative",(row.amount>0?"+":"")+row.amount+" XP");left.append(el("strong","",row.reason),el("small","",date(row.created_at)+(row.reference_type?" · "+nice(row.reference_type):"")));card.append(left,amount);return card;}));
+ const teamSection=$("#xp-team-section"),teamBox=$("#xp-team-list");
+ teamSection.hidden=!admin;
+ if(!admin)return;
+ replace(teamBox,[el("p","empty-state","Loading team contribution…")]);
+ const [members,profiles,ledger,tasks]=await Promise.all([
+  supabase.from("hq_memberships").select("user_id,role,status").eq("status","active"),
+  supabase.from("profiles").select("id,display_name"),
+  supabase.from("xp_ledger").select("user_id,amount"),
+  supabase.from("tasks").select("assigned_to,status").not("assigned_to","is",null)
+ ]);
+ const issue=[members,profiles,ledger,tasks].find(x=>x.error);
+ if(issue){replace(teamBox,[el("p","empty-state","Team contribution could not be loaded.")]);feedback(dashboardFeedback,issue.error.message,"error");return;}
+ const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||"HQ member"]));
+ const totals=new Map(),done=new Map(),assignedCount=new Map();
+ (ledger.data||[]).forEach(x=>totals.set(x.user_id,(totals.get(x.user_id)||0)+x.amount));
+ (tasks.data||[]).forEach(x=>{assignedCount.set(x.assigned_to,(assignedCount.get(x.assigned_to)||0)+1);if(x.status==="completed")done.set(x.assigned_to,(done.get(x.assigned_to)||0)+1);});
+ const rowsTeam=(members.data||[]).map(m=>({id:m.user_id,name:names.get(m.user_id)||"HQ member",role:m.role,xp:totals.get(m.user_id)||0,done:done.get(m.user_id)||0,assigned:assignedCount.get(m.user_id)||0})).sort((a,b)=>b.xp-a.xp||a.name.localeCompare(b.name));
+ if(!rowsTeam.length){replace(teamBox,[el("p","empty-state","No active HQ members.")]);return;}
+ replace(teamBox,rowsTeam.map(m=>{const row=el("article","xp-team-row"),copy=el("div","xp-team-copy");copy.append(el("strong","",m.name),el("small","",nice(m.role)+" · "+m.done+" of "+m.assigned+" assigned tasks completed"));row.append(copy,el("strong","xp-team-points",m.xp+" XP"));return row;}));
+}
 function stopDashboardRealtime(){
  if(dashboardRealtime){supabase.removeChannel(dashboardRealtime);dashboardRealtime=null;}
 }
@@ -633,6 +674,7 @@ function startDashboardRealtime(){
   .on("postgres_changes",{event:"*",schema:"public",table:"tasks"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .on("postgres_changes",{event:"*",schema:"public",table:"attendance_records"},()=>{if(!$("#page-attendance").hidden)loadAttendance();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"xp_ledger"},()=>{if(!$("#page-performance").hidden)loadPerformance();})
   .subscribe();
 }
 function stopNotificationRealtime(){
