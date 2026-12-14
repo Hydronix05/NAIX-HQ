@@ -12,7 +12,7 @@ function status(state, heading, detail){$("#status-panel").dataset.state=state;$
 function feedback(el,msg,kind){el.textContent=msg||"";el.dataset.kind=kind||"info";el.hidden=!msg;}
 function showAuth(){welcomeView.hidden=false;authView.hidden=false;workspaceView.hidden=true;dashboard.hidden=true;footer.hidden=false;$(".header-actions").hidden=true;}
 function showAccount(){welcomeView.hidden=false;authView.hidden=true;workspaceView.hidden=false;dashboard.hidden=true;footer.hidden=false;$(".header-actions").hidden=true;}
-function showDashboard(){welcomeView.hidden=true;dashboard.hidden=false;footer.hidden=true;$(".header-actions").hidden=false;}
+function showDashboard(){welcomeView.hidden=true;dashboard.hidden=false;footer.hidden=true;$(".header-actions").hidden=false;syncFinanceAccess();}
 function updateMode(){ $("#auth-heading").textContent=isSignUp?"Join NAIX HQ":"Welcome back.";$("#auth-description").textContent=isSignUp?"Create your account. HQ access will be reviewed by an administrator.":"Sign in to your NAIX Studio workspace.";$("#auth-name-field").hidden=!isSignUp;authName.required=isSignUp;authSubmit.textContent=busy?"Please wait…":(isSignUp?"Create account":"Sign in");$("#auth-mode-label").textContent=isSignUp?"Already registered?":"New to NAIX HQ?";$("#auth-mode-toggle").textContent=isSignUp?"Sign in":"Create an account";}
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
 function replace(target,items){target.replaceChildren(...items);}
@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],tasks:["Task Management","Assignments, deadlines and delivery across your projects."],attendance:["Attendance Management","Your daily attendance and team attendance history."],performance:["XP & Performance","Contribution points, completed work and performance history."],finance:["Financial Management","Private internal budgets, income, expenses and transaction records."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
+ closeMore();if(page==="finance"&&!isFinanceAdmin()){page="overview";document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-overview");}if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="tasks")loadTaskMonitor();if(page==="attendance")loadAttendance();if(page==="performance")loadPerformance();if(page==="finance")loadFinance();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -665,6 +665,23 @@ async function loadPerformance(){
  if(!rowsTeam.length){replace(teamBox,[el("p","empty-state","No active HQ members.")]);return;}
  replace(teamBox,rowsTeam.map(m=>{const row=el("article","xp-team-row"),copy=el("div","xp-team-copy");copy.append(el("strong","",m.name),el("small","",nice(m.role)+" · "+m.done+" of "+m.assigned+" assigned tasks completed"));row.append(copy,el("strong","xp-team-points",m.xp+" XP"));return row;}));
 }
+function isFinanceAdmin(){return !!membership&&membership.status==="active"&&["owner","admin"].includes(membership.role);}
+function formatMoney(value){return "৳"+Number(value||0).toLocaleString("en-BD",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function syncFinanceAccess(){document.querySelectorAll('[data-page="finance"]').forEach(node=>{node.hidden=!isFinanceAdmin();node.style.display=isFinanceAdmin()?"":"none";});}
+async function loadFinance(){
+ if(!isFinanceAdmin()){setPage("overview");return;}
+ const summary=$("#finance-summary"),transactions=$("#finance-transactions"),budgets=$("#finance-budgets");
+ replace(summary,[el("p","empty-state","Loading financial summary…")]);
+ const [tx,bg]=await Promise.all([supabase.from("finance_transactions").select("id,transaction_type,category,description,amount,currency,transaction_date,reference_note,created_by,created_at").order("transaction_date",{ascending:false}).limit(500),supabase.from("finance_budgets").select("id,title,category,amount,currency,period_start,period_end,notes,created_at").order("period_start",{ascending:false}).limit(200)]);
+ const error=tx.error||bg.error;if(error){replace(summary,[el("p","empty-state","Financial records could not be loaded.")]);feedback(dashboardFeedback,error.message,"error");return;}
+ const rows=tx.data||[],budgetRows=bg.data||[],income=rows.filter(x=>x.transaction_type==="income").reduce((n,x)=>n+Number(x.amount),0),expenses=rows.filter(x=>x.transaction_type==="expense").reduce((n,x)=>n+Number(x.amount),0),planned=budgetRows.reduce((n,x)=>n+Number(x.amount),0);
+ replace(summary,[[ "Income recorded",income ],[ "Expenses recorded",expenses ],[ "Net recorded",income-expenses ],[ "Planned budgets",planned ]].map(([label,value])=>{const card=el("div","finance-stat");card.append(el("small","",label),el("strong","",formatMoney(value)));return card;}));
+ if(!budgetRows.length)replace(budgets,[el("p","empty-state","No budgets have been created.")]);else replace(budgets,budgetRows.map(x=>{const row=el("article","finance-record-row"),copy=el("div","finance-record-copy");copy.append(el("strong","",x.title),el("small","",nice(x.category)+" · "+date(x.period_start)+" – "+date(x.period_end)));row.append(copy,el("strong","finance-record-amount",formatMoney(x.amount)));return row;}));
+ if(!rows.length)replace(transactions,[el("p","empty-state","No financial transactions have been recorded.")]);else replace(transactions,rows.map(x=>{const row=el("article","finance-record-row"),copy=el("div","finance-record-copy"),positive=x.transaction_type==="income";copy.append(el("strong","",x.description),el("small","",nice(x.category)+" · "+date(x.transaction_date)+(x.reference_note?" · "+x.reference_note:"")));row.append(copy,el("strong",positive?"finance-income":"finance-expense",(positive?"+":"−")+formatMoney(x.amount)));return row;}));
+}
+$("#finance-transaction-form").addEventListener("submit",async event=>{event.preventDefault();if(!isFinanceAdmin())return;const form=event.currentTarget,button=form.querySelector("button[type=submit]"),data=Object.fromEntries(new FormData(form).entries());data.amount=Number(data.amount);if(!Number.isFinite(data.amount)||data.amount<=0){feedback(dashboardFeedback,"Enter a valid positive amount.","error");return;}button.disabled=true;const result=await supabase.from("finance_transactions").insert(data);button.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}form.reset();form.elements.transaction_date.value=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"});feedback(dashboardFeedback,"Transaction recorded.","success");await loadFinance();});
+$("#finance-budget-form").addEventListener("submit",async event=>{event.preventDefault();if(!isFinanceAdmin())return;const form=event.currentTarget,button=form.querySelector("button[type=submit]"),data=Object.fromEntries(new FormData(form).entries());data.amount=Number(data.amount);if(!Number.isFinite(data.amount)||data.amount<=0||data.period_end<data.period_start){feedback(dashboardFeedback,"Check the amount and budget date range.","error");return;}button.disabled=true;const result=await supabase.from("finance_budgets").insert(data);button.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}form.reset();feedback(dashboardFeedback,"Budget saved.","success");await loadFinance();});
+$("#finance-transaction-form").elements.transaction_date.value=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"});
 function stopDashboardRealtime(){
  if(dashboardRealtime){supabase.removeChannel(dashboardRealtime);dashboardRealtime=null;}
 }
@@ -675,6 +692,8 @@ function startDashboardRealtime(){
   .on("postgres_changes",{event:"*",schema:"public",table:"projects"},()=>{if(!$("#page-overview").hidden)loadOverview();if(!$("#page-tasks").hidden)loadTaskMonitor();})
   .on("postgres_changes",{event:"*",schema:"public",table:"attendance_records"},()=>{if(!$("#page-attendance").hidden)loadAttendance();})
   .on("postgres_changes",{event:"*",schema:"public",table:"xp_ledger"},()=>{if(!$("#page-performance").hidden)loadPerformance();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"finance_transactions"},()=>{if(!$("#page-finance").hidden)loadFinance();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"finance_budgets"},()=>{if(!$("#page-finance").hidden)loadFinance();})
   .subscribe();
 }
 function stopNotificationRealtime(){
