@@ -203,3 +203,21 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .project-comment p{margin:8px 0 0;color:var(--text);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .project-comment-form{display:grid;gap:8px;margin-top:12px}
 @media(max-width:700px){.project-work-grid{grid-template-columns:1fr}}
+
+/* Phase 07 — project creation and task management */
+.project-create-form,.project-task-form{display:grid;gap:12px;padding:16px;margin:14px 0 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised)}
+.project-create-form h3,.project-task-form h4{margin:0;font-size:13px}
+.project-create-form label,.project-task-form label{display:grid;gap:6px;color:var(--muted);font-size:11px}
+.project-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.project-create-form input,.project-create-form select,.project-create-form textarea,.project-task-form input,.project-task-form select,.project-task-form textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.project-create-form button,.project-task-form button{justify-self:start;padding:10px 14px;border:1px solid var(--neon);border-radius:8px;background:var(--accent-soft);color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+.project-create-form button:disabled,.project-task-form button:disabled{opacity:.5;cursor:wait}
+.project-task-section{margin:18px 0;padding:15px;border:1px solid var(--border);border-radius:11px;background:var(--surface-raised)}
+.project-section-heading,.project-task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.project-section-heading h3{margin:0;font-size:14px}
+.project-task-list{display:grid;gap:9px;margin-top:12px}
+.project-task-card{padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.project-task-copy{min-width:0}.project-task-copy strong{font-size:12px}.project-task-copy p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.5;white-space:pre-wrap}
+.task-status-select{max-width:140px;padding:7px;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:10px}
+.project-task-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+@media(max-width:560px){.project-form-grid{grid-template-columns:1fr}.project-task-top{flex-direction:column}.task-status-select{max-width:100%;width:100%}}
