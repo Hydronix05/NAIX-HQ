@@ -279,3 +279,26 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .notification-toolbar button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:820px){.shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.notification-heading{align-items:flex-start;flex-direction:column}.notification-toolbar{justify-content:flex-start;width:100%}.shortcut-grid{grid-template-columns:1fr}}
+
+/* Phase 10 — employee management */
+.employee-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.employee-stat{display:grid;gap:7px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.employee-stat small{color:var(--muted);font-size:10px}
+.employee-stat strong{font:600 22px var(--font-display);color:var(--text)}
+.employee-search-label{display:grid;gap:7px;margin:12px 0 16px;color:var(--muted);font-size:11px}
+.employee-search-label input,.employee-form-grid input,.employee-form-grid select,.employee-membership-form select{width:100%;min-height:38px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised);color:var(--text);font:inherit;font-size:12px}
+.employee-card{display:grid;gap:12px;padding:15px 0;border-top:1px solid var(--border)}
+.employee-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.employee-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.employee-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.employee-details{display:flex;flex-wrap:wrap;gap:7px 14px;color:var(--muted);font-size:10px}
+.employee-skills{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+.employee-admin-details{padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.employee-admin-details summary{cursor:pointer;color:var(--text);font-size:11px;font-weight:600}
+.employee-record-form,.employee-membership-form{display:grid;gap:11px;margin-top:12px}
+.employee-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.employee-form-grid label,.employee-membership-form label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.employee-membership-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;padding-top:11px;border-top:1px solid var(--border)}
+.employee-membership-form button{grid-column:1/-1;justify-self:start}
+.employee-protected-note,.employee-self-note{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:600px){.employee-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.employee-card-top{align-items:flex-start;flex-direction:column}.employee-badges{justify-content:flex-start}.employee-form-grid,.employee-membership-form{grid-template-columns:1fr}.employee-membership-form button{grid-column:auto}}
