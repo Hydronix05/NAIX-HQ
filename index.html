@@ -16,20 +16,58 @@
         <span class="brand-mark">N</span>
         <span>NAIX <span class="brand-muted">HQ</span></span>
       </a>
-      <span class="environment-label">FOUNDATION BUILD</span>
+      <span class="environment-label">PRIVATE WORKSPACE</span>
     </header>
 
     <section class="welcome" aria-labelledby="page-title">
       <p class="eyebrow">NAIX STUDIO · PRIVATE WORKSPACE</p>
       <h1 id="page-title">The work starts here.</h1>
       <p class="intro">A central place for the people, projects and operations behind NAIX Studio.</p>
+
       <div class="status-panel" role="status" aria-live="polite">
         <span class="status-indicator" id="status-indicator"></span>
         <div>
-          <strong id="status-title">Checking setup…</strong>
-          <p id="status-message">Preparing the foundation environment.</p>
+          <strong id="status-title">Connecting…</strong>
+          <p id="status-message">Preparing your workspace.</p>
         </div>
       </div>
+
+      <section class="auth-card" id="auth-view" aria-labelledby="auth-heading" hidden>
+        <div class="section-heading">
+          <p class="eyebrow">ACCOUNT ACCESS</p>
+          <h2 id="auth-heading">Welcome back.</h2>
+          <p id="auth-description">Sign in to your NAIX Studio workspace.</p>
+        </div>
+        <form id="auth-form">
+          <label id="auth-name-field" hidden>
+            Display name
+            <input id="display-name" name="displayName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
+          </label>
+          <label>
+            Email address
+            <input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          </label>
+          <label>
+            Password
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
+          </label>
+          <button class="primary-button" id="auth-submit" type="submit">Sign in</button>
+        </form>
+        <p class="auth-switch"><span id="auth-mode-label">New to NAIX HQ?</span> <button class="text-button" id="auth-mode-toggle" type="button">Create an account</button></p>
+        <p class="feedback" id="auth-feedback" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="workspace-card" id="workspace-view" hidden aria-live="polite">
+        <p class="eyebrow">YOUR ACCOUNT</p>
+        <h2 id="workspace-heading">You're in.</h2>
+        <p id="workspace-message">Checking your membership.</p>
+        <div class="member-details">
+          <div><span>Member</span><strong id="member-name">—</strong></div>
+          <div><span>HQ role</span><strong id="member-role">—</strong></div>
+          <div><span>Membership</span><strong id="member-status">—</strong></div>
+        </div>
+        <button class="secondary-button" id="sign-out" type="button">Sign out</button>
+      </section>
     </section>
 
     <footer class="footer">
