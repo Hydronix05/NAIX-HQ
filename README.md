@@ -2,10 +2,8 @@
 
 NAIX HQ is the private online workspace for NAIX Studio members.
 
-## Current status
-- Phase 01 — Infrastructure & Foundation
-- Phase 02 — Core database and permission model
-- Phase 03 — Authentication & member onboarding
+## Development status
+Phases 01–07 are implemented to varying levels; see the phase documentation for verification limits.
 
 ## Technology
 - HTML, CSS and vanilla JavaScript
@@ -37,22 +35,15 @@ The authenticated dashboard includes overview metrics, product portfolio, member
 - No new database tables, policies, grants, or privileged credentials were added.
 
 
-## Current phase
+## Phase 06 — Project Collaboration & Resources
+Project workspaces include resources, collaborators, permissions, and project discussion. See [Phase 06 documentation](docs/PHASE_06_PROJECT_COLLABORATION.md).
 
-Phase 06 — Project Collaboration & Resources. See [Phase 06 documentation](docs/PHASE_06_PROJECT_COLLABORATION.md).
-
+## Project management foundation
+Project creation and task management are already present in the current application. The dedicated Task Management and Monitoring roadmap phase remains planned for a later expansion.
 
 ## Phase 07 — Project Progress & Version History
-- Members can create projects with product association, type, description, and visibility.
-- Project Editors, owners, and HQ admins can add tasks, assign active project collaborators, set priority and due date, and update task status.
-- Project completion is recalculated automatically from completed tasks.
-- Database triggers validate active HQ membership for project collaborators and task assignees.
-- See [Phase 07 documentation](docs/PHASE_07_PROJECT_TASKS.md).
-
-
-### Phase 07 — Project Progress & Version History
 - Retains automatic task-based project completion percentages.
 - Adds project milestones with due dates, descriptions, and status tracking.
 - Adds project version records with unique per-project version numbers, release dates, titles, and release notes.
-- Milestone and version data follow the existing project access and project-management RLS rules.
+- Milestone and version data follow existing project access and project-management RLS rules.
 - See [Phase 07 documentation](docs/PHASE_07_PROJECT_TASKS.md).
