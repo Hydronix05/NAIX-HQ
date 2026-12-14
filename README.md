@@ -107,3 +107,13 @@ Project creation and task management are already present in the current applicat
 - XP ledger remains read-only to authenticated clients; the award trigger writes through a private, non-callable function.
 - XP is recognition only; it has no cash value, transfer, purchase or salary effect.
 - See [Phase 13 documentation](docs/PHASE_13_XP_PERFORMANCE.md).
+
+## Phase 14 — Financial Management
+- Adds an owner/admin-only finance workspace in desktop navigation and mobile More.
+- Internal bookkeeping in BDT: income, expenses, net recorded balance and planned budgets.
+- Adds append-only income/expense transactions with date, category, description and optional reference note.
+- Adds budget records with category, amount, date range and notes.
+- Financial tables are protected by RLS and admin-only policies; no finance records are visible to ordinary members.
+- Transaction records cannot be updated or deleted through the client; budgets are also create/read-only in this phase.
+- No bank, payment gateway, tax, payroll or accounting-provider integration.
+- See [Phase 14 documentation](docs/PHASE_14_FINANCIAL_MANAGEMENT.md).
