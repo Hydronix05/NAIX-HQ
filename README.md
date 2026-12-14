@@ -117,3 +117,13 @@ Project creation and task management are already present in the current applicat
 - Transaction records cannot be updated or deleted through the client; budgets are also create/read-only in this phase.
 - No bank, payment gateway, tax, payroll or accounting-provider integration.
 - See [Phase 14 documentation](docs/PHASE_14_FINANCIAL_MANAGEMENT.md).
+
+## Phase 15 — HQ Administration
+- Adds an owner/admin-only HQ Administration workspace to desktop and mobile navigation.
+- Pending membership approval queue with approve and suspend actions.
+- Administrator directory; only the HQ owner can promote or demote administrators.
+- Internal HQ workspace settings (studio name, description, timezone); editable by owner only.
+- Read-only administrative audit log for membership role/status changes and HQ settings changes.
+- Adds `hq_settings` and `hq_admin_audit` with RLS, admin-only reads and owner-only settings updates.
+- Tightens `admin_update_hq_membership` to reject missing/invalid actors, preserve the owner account and prevent admins from changing administrative roles.
+- See [Phase 15 documentation](docs/PHASE_15_HQ_ADMINISTRATION.md).
