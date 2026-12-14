@@ -363,3 +363,28 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .xp-positive,.xp-team-points{font-size:13px;color:#7ebf9b;white-space:nowrap}
 .xp-negative{font-size:13px;color:var(--danger);white-space:nowrap}
 @media(max-width:600px){.xp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.xp-history-row,.xp-team-row{align-items:flex-start}}
+
+/* Phase 14 — financial management */
+.finance-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.finance-stat{display:grid;gap:7px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised);min-width:0}
+.finance-stat small{font-size:10px;color:var(--muted)}
+.finance-stat strong{font-size:clamp(15px,2vw,22px);font-weight:600;overflow-wrap:anywhere}
+.finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.finance-panel{padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised);min-width:0}
+.finance-panel h3,.finance-section-heading h3{margin:0;font-size:15px;font-weight:600}
+.finance-form{display:grid;gap:11px;margin-top:13px}
+.finance-form label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.finance-form input,.finance-form select,.finance-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.finance-form textarea{resize:vertical}
+.finance-form-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.finance-section{margin-top:22px}
+.finance-section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.finance-record-list{display:grid;gap:8px}
+.finance-record-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
+.finance-record-copy{display:grid;gap:5px;min-width:0}
+.finance-record-copy strong{font-size:12px;overflow-wrap:anywhere}
+.finance-record-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.finance-record-amount{font-size:12px;white-space:nowrap}
+.finance-income{font-size:12px;color:#7ebf9b;white-space:nowrap}
+.finance-expense{font-size:12px;color:var(--danger);white-space:nowrap}
+@media(max-width:700px){.finance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-grid{grid-template-columns:1fr}}
