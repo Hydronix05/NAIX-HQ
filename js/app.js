@@ -8,7 +8,7 @@ const workspaceView = document.querySelector("#workspace-view");
 const authForm = document.querySelector("#auth-form");
 const authSubmit = document.querySelector("#auth-submit");
 const authModeButton = document.querySelector("#auth-mode-toggle");
-const authName = document.querySelector("#auth-name");
+const authName = document.querySelector("#display-name");
 const authEmail = document.querySelector("#auth-email");
 const authPassword = document.querySelector("#auth-password");
 const authFeedback = document.querySelector("#auth-feedback");
@@ -86,7 +86,9 @@ async function loadMember(user) {
     return;
   }
 
-  memberName.textContent = profile?.display_name || user.user_metadata?.display_name || "NAIX member";
+  memberName.textContent = (profile?.display_name && profile.display_name !== "New member")
+    ? profile.display_name
+    : (user.user_metadata?.display_name || user.email?.split("@")[0] || "NAIX member");
   memberRole.textContent = membership.role;
   memberStatus.textContent = membership.status;
 
