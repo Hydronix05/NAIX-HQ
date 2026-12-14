@@ -22,7 +22,7 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Employee Management","People, roles and team structure across NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],communications:["Communications","Private conversations for the NAIX Studio team."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
  closeMore();if(page==="overview")loadOverview();if(page==="members")loadMembers();if(page==="projects"){loadProjectCreateOptions();loadProjects();}if(page==="products")loadProducts();if(page==="notifications")loadNotifications();if(page==="communications")loadCommunication();
 }
@@ -108,20 +108,83 @@ async function loadProducts(){
  }));
 }
 async function loadMembers(){
- const box=$("#member-list");replace(box,[el("p","empty-state","Loading members…")]);
- const p=await supabase.from("profiles").select("id,display_name,bio,skills,created_at").order("display_name");
- if(p.error){replace(box,[el("p","empty-state","The member directory could not be loaded.")]);feedback(dashboardFeedback,p.error.message,"error");return;}
- let memberships=[];
- if(["owner","admin"].includes(membership.role)){const m=await supabase.from("hq_memberships").select("user_id,role,status");if(m.error)feedback(dashboardFeedback,m.error.message,"error");memberships=m.data||[];}
- const map=new Map(memberships.map(m=>[m.user_id,m]));
- if(!p.data?.length){replace(box,[el("p","empty-state","No member profiles found.")]);return;}
- replace(box,p.data.map(profile=>{
-  const m=map.get(profile.id),row=el("div","member-row"),copy=el("div","member-copy"),meta=el("div","member-meta");
-  copy.append(el("strong","",profile.display_name||"NAIX member"),el("small","",profile.skills?.length?profile.skills.join(" · "):(profile.bio||"NAIX HQ member")));
-  if(m){meta.append(el("span","state-tag",nice(m.role)),el("span",m.status==="active"?"state-tag state-active":"state-tag",nice(m.status)));}else meta.append(el("span","state-tag","HQ profile"));
-  row.append(el("span","member-avatar",(profile.display_name||"N").slice(0,1).toUpperCase()),copy,meta);return row;
+ const box=$("#member-list"),admin=["owner","admin"].includes(membership.role),owner=membership.role==="owner";
+ replace(box,[el("p","empty-state","Loading employee records…")]);
+ const [p,m,records]=await Promise.all([
+  supabase.from("profiles").select("id,display_name,bio,skills,created_at").order("display_name"),
+  admin?supabase.from("hq_memberships").select("user_id,role,status,joined_at"):supabase.from("hq_memberships").select("user_id,role,status,joined_at").eq("user_id",user.id),
+  supabase.from("hq_employee_records").select("user_id,department,job_title,employment_type,manager_id,start_date")
+ ]);
+ const failed=[p,m,records].find(x=>x.error);
+ if(failed){replace(box,[el("p","empty-state","Employee records could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
+ const memberships=m.data||[],profiles=p.data||[],map=new Map(memberships.map(x=>[x.user_id,x])),recordMap=new Map((records.data||[]).map(x=>[x.user_id,x]));
+ const active=memberships.filter(x=>x.status==="active"),names=new Map(profiles.map(x=>[x.id,x.display_name||"NAIX member"]));
+ const summary=$("#employee-summary");
+ if(summary)replace(summary,[
+  ["Total accounts",memberships.length],
+  ["Active",memberships.filter(x=>x.status==="active").length],
+  ["Pending",memberships.filter(x=>x.status==="pending").length],
+  ["Suspended",memberships.filter(x=>x.status==="suspended").length]
+ ].map(([label,value])=>{const card=el("div","employee-stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));
+ const search=$("#employee-search");const query=(search?.value||"").trim().toLowerCase();
+ const filtered=profiles.filter(profile=>{
+  const m=map.get(profile.id),record=recordMap.get(profile.id);
+  return !query||[profile.display_name,profile.bio,(profile.skills||[]).join(" "),record?.department,record?.job_title,m?.role,m?.status].some(v=>String(v||"").toLowerCase().includes(query));
+ });
+ if(!filtered.length){replace(box,[el("p","empty-state",profiles.length?"No employees match that search.":"No employee profiles found.")]);return;}
+ replace(box,filtered.map(profile=>{
+  const m=map.get(profile.id),record=recordMap.get(profile.id)||{},isSelf=profile.id===user.id,isProtected=m?.role==="owner";
+  const card=el("article","employee-card"),top=el("div","employee-card-top"),identity=el("div","employee-identity"),avatar=el("span","member-avatar",(profile.display_name||"N").slice(0,1).toUpperCase()),copy=el("div","member-copy"),badges=el("div","employee-badges");
+  copy.append(el("strong","",profile.display_name||"NAIX member"),el("small","",record.job_title||"Role not assigned"));
+  badges.append(el("span","state-tag",nice(m?.role||"unassigned")),el("span",m?.status==="active"?"state-tag state-active":"state-tag",nice(m?.status||"profile only")));
+  identity.append(avatar,copy);top.append(identity,badges);card.append(top);
+  const detail=el("div","employee-details");
+  detail.append(el("span","",record.department||"Department not assigned"),el("span","",nice(record.employment_type||"core")),el("span","",record.start_date?"Since "+date(record.start_date):"Start date not set"));
+  if(record.manager_id)detail.append(el("span","","Reports to "+(names.get(record.manager_id)||"HQ member")));
+  card.append(detail);
+  if(profile.skills?.length)card.append(el("p","employee-skills",profile.skills.join(" · ")));
+  if(admin&&m){
+   const canManage=owner?!isProtected:(!isProtected&&m.role==="member");
+   if(canManage){
+    const details=el("details","employee-admin-details"),summary=el("summary","","Manage employee");
+    const profileForm=el("form","employee-record-form"),fields=el("div","employee-form-grid");
+    const department=el("label","","Department"),deptInput=el("input");deptInput.name="department";deptInput.maxLength=80;deptInput.value=record.department||"";department.append(deptInput);
+    const job=el("label","","Job title"),jobInput=el("input");jobInput.name="job_title";jobInput.maxLength=100;jobInput.value=record.job_title||"";job.append(jobInput);
+    const type=el("label","","Employment type"),typeSelect=el("select");typeSelect.name="employment_type";[["core","Core team"],["volunteer","Volunteer"],["contractor","Contractor"]].forEach(([v,l])=>typeSelect.add(new Option(l,v)));typeSelect.value=record.employment_type||"core";type.append(typeSelect);
+    const manager=el("label","","Reports to"),managerSelect=el("select");managerSelect.name="manager_id";managerSelect.add(new Option("No manager",""));active.filter(x=>x.user_id!==profile.id).forEach(x=>managerSelect.add(new Option(names.get(x.user_id)||"NAIX member",x.user_id)));managerSelect.value=record.manager_id||"";manager.append(managerSelect);
+    const startDate=el("label","","Start date"),dateInput=el("input");dateInput.name="start_date";dateInput.type="date";dateInput.value=record.start_date||"";startDate.append(dateInput);
+    fields.append(department,job,type,manager,startDate);const saveRecord=el("button","primary-button","Save employee record");saveRecord.type="submit";profileForm.append(fields,saveRecord);
+    profileForm.addEventListener("submit",async e=>{
+     e.preventDefault();saveRecord.disabled=true;
+     const result=await supabase.from("hq_employee_records").upsert({user_id:profile.id,department:deptInput.value.trim(),job_title:jobInput.value.trim(),employment_type:typeSelect.value,manager_id:managerSelect.value||null,start_date:dateInput.value||null},{onConflict:"user_id"});
+     saveRecord.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+     feedback(dashboardFeedback,"Employee record saved.","success");await loadMembers();
+    });
+    details.append(summary,profileForm);
+    const membershipForm=el("form","employee-membership-form"),roleLabel=el("label","","HQ role"),roleSelect=el("select");roleSelect.name="role";
+    const roles=owner?[["member","Member"],["admin","Administrator"]]:[["member","Member"]];
+    roles.forEach(([v,l])=>roleSelect.add(new Option(l,v)));roleSelect.value=m.role;
+    if(!owner){roleSelect.disabled=true;roleSelect.value="member";}
+    roleLabel.append(roleSelect);
+    const statusLabel=el("label","","Membership status"),statusSelect=el("select");statusSelect.name="status";[["pending","Pending"],["active","Active"],["suspended","Suspended"]].forEach(([v,l])=>statusSelect.add(new Option(l,v)));statusSelect.value=m.status;statusLabel.append(statusSelect);
+    const saveMembership=el("button","secondary-button","Update access");saveMembership.type="submit";membershipForm.append(roleLabel,statusLabel,saveMembership);
+    membershipForm.addEventListener("submit",async e=>{
+     e.preventDefault();saveMembership.disabled=true;
+     const result=await supabase.rpc("admin_update_hq_membership",{target_user_id:profile.id,new_role:roleSelect.value,new_status:statusSelect.value});
+     saveMembership.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+     feedback(dashboardFeedback,"Membership updated.","success");await loadMembers();
+    });
+    details.append(membershipForm);card.append(details);
+   }else if(isProtected)card.append(el("p","employee-protected-note","Protected owner account · ownership cannot be changed here."));
+   else if(m.role==="admin")card.append(el("p","employee-protected-note","Administrator account · only the HQ owner can manage administrator access."));
+  }else if(isSelf&&!admin){
+   card.append(el("p","employee-self-note","Your employee record is visible to you. Contact an HQ administrator to update your role or employment details."));
+  }
+  return card;
  }));
 }
+$("#employee-search").addEventListener("input",()=>loadMembers());
+
 async function loadProjectCreateOptions(){
  const select=$("#project-product");
  select.replaceChildren(new Option("No product association",""));
