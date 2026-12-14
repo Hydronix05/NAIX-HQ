@@ -943,6 +943,13 @@ async function loadOrganization(){
   btn.type="button";btn.disabled=e.status!=="scheduled"||new Date(e.ends_at).getTime()<now;
   btn.addEventListener("click",()=>respondToEvent(e.id,mine?.rsvp_status==="accepted"?"declined":"accepted"));
   rsvp.append(status,btn);card.append(top,meta,rsvp);
+  if(e.created_by===user.id||organizationAdmin()){
+   const manage=el("div","organization-event-manage"),label=el("label","organization-event-status-label","Event status"),select=document.createElement("select");
+   [["scheduled","Scheduled"],["completed","Completed"],["cancelled","Cancelled"]].forEach(([value,text])=>orgOption(select,text,value));
+   select.value=e.status;select.setAttribute("aria-label","Event status");
+   select.addEventListener("change",()=>updateOrganizationEventStatus(e.id,select.value));
+   label.append(select);manage.append(label);card.append(manage);
+  }
   const responses=attendeeRows.filter(a=>a.event_id===e.id);
   card.append(el("small","organization-response-count",responses.filter(a=>a.rsvp_status==="accepted").length+" attending · "+responses.filter(a=>a.rsvp_status==="invited").length+" invited"));
   return card;
@@ -973,6 +980,13 @@ $("#organization-event-form").addEventListener("submit",async e=>{
  await supabase.from("hq_event_attendees").insert({event_id:r.data.id,user_id:user.id,rsvp_status:"accepted",responded_at:new Date().toISOString()});
  form.reset();feedback(dashboardFeedback,"Event scheduled. You have been added as attending.","success");await loadOrganization();
 });
+async function updateOrganizationEventStatus(eventId,status){
+ const event=organizationEvents.find(e=>e.id===eventId);
+ if(!event||!(event.created_by===user.id||organizationAdmin()))return;
+ const result=await supabase.from("hq_events").update({status}).eq("id",eventId);
+ if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+ feedback(dashboardFeedback,"Event status updated.","success");await loadOrganization();
+}
 async function respondToEvent(eventId,response){
  const existing=await supabase.from("hq_event_attendees").select("id").eq("event_id",eventId).eq("user_id",user.id).maybeSingle();
  if(existing.error){feedback(dashboardFeedback,existing.error.message,"error");return;}
