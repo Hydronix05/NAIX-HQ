@@ -67,46 +67,101 @@ async function loadOverview(){
 }
 
 async function loadProducts(){
- const box=$("#product-directory");replace(box,[el("p","empty-state","Loading product directory…")]);
- const admin=["owner","admin"].includes(membership.role);
- const [p,m,pr]=await Promise.all([
-  supabase.from("products").select("id,slug,name,description,is_active").order("name"),
-  admin
-   ? supabase.from("product_memberships").select("product_id,user_id,role,status").eq("status","active")
-   : supabase.from("product_memberships").select("product_id,role,status").eq("user_id",user.id).eq("status","active"),
+ const box=$("#product-directory"),adminBox=$("#product-admin-panel"),adminList=$("#product-admin-list"),admin=isHQAdmin();
+ if(adminBox)adminBox.hidden=!admin;
+ replace(box,[el("p","empty-state","Loading product directory…")]);
+ if(adminList)replace(adminList,[el("p","empty-state","Loading product controls…")]);
+ const queries=[
+  supabase.from("products").select("id,slug,name,description,is_active,website_url,repository_url").order("name"),
   supabase.from("projects").select("id,product_id")
- ]);
- const failed=[p,m,pr].find(x=>x.error);
- if(failed){replace(box,[el("p","empty-state","The product directory could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
- const products=p.data||[], memberships=m.data||[], projects=pr.data||[];
- const links={
-  "cesc-hub":{site:"https://cesc-hub.vercel.app",repo:"https://github.com/Hydronix05/CESC-hub"},
-  "naixbox":{site:"https://naixbox.oneapp.dev",repo:"https://github.com/Hydronix05/NAIXBOX"}
- };
- if(!products.length){replace(box,[el("p","empty-state","No products have been registered yet.")]);return;}
- replace(box,products.map(product=>{
+ ];
+ if(admin)queries.push(supabase.from("product_memberships").select("id,product_id,user_id,role,status,created_at"));
+ else queries.push(supabase.from("product_memberships").select("product_id,role,status").eq("user_id",user.id));
+ if(admin)queries.push(supabase.from("hq_memberships").select("user_id,role,status").eq("status","active"),supabase.from("profiles").select("id,display_name"));
+ const results=await Promise.all(queries),failed=results.find(x=>x.error);
+ if(failed){replace(box,[el("p","empty-state","The product directory could not be loaded.")]);if(adminList)replace(adminList,[el("p","empty-state","Product controls could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
+ const products=results[0].data||[],projects=results[1].data||[],memberships=results[2].data||[];
+ const activeMembers=admin?results[3].data||[]:[],profiles=admin?results[4].data||[]:[];
+ const names=new Map(profiles.map(p=>[p.id,p.display_name||"NAIX member"]));
+ const fallbackLinks={"cesc-hub":{website_url:"https://cesc-hub.vercel.app",repository_url:"https://github.com/Hydronix05/CESC-hub"},"naixbox":{website_url:"https://naixbox.oneapp.dev",repository_url:"https://github.com/Hydronix05/NAIXBOX"}};
+ if(!products.length)replace(box,[el("p","empty-state","No products have been registered yet.")]);
+ else replace(box,products.map(product=>{
   const card=el("article","product-directory-card"),top=el("div","product-directory-top"),copy=el("div","product-directory-copy");
-  const mark=el("span","product-directory-mark",product.name.slice(0,1).toUpperCase());
   copy.append(el("strong","",product.name),el("p","",product.description||"NAIX Studio product"));
-  top.append(mark,copy,el("span",product.is_active?"state-tag state-active":"state-tag",product.is_active?"Active":"Paused"));
-  const stats=el("div","product-directory-stats");
-  const projectCount=projects.filter(x=>x.product_id===product.id).length;
+  top.append(el("span","product-directory-mark",product.name.slice(0,1).toUpperCase()),copy,el("span",product.is_active?"state-tag state-active":"state-tag",product.is_active?"Active":"Paused"));
+  const stats=el("div","product-directory-stats"),projectCount=projects.filter(x=>x.product_id===product.id).length;
   stats.append(el("span","",projectCount+" accessible project"+(projectCount===1?"":"s")));
-  if(admin){
-   const count=memberships.filter(x=>x.product_id===product.id).length;
-   stats.append(el("span","",count+" active team member"+(count===1?"":"s")));
-  }else{
-   const own=memberships.find(x=>x.product_id===product.id);
-   stats.append(el("span","",own?"Your access: "+nice(own.role):"No product access assigned"));
-  }
-  const actions=el("div","product-directory-actions"),known=links[product.slug];
-  if(known){
-   const site=el("a","product-action","Open product");site.href=known.site;site.target="_blank";site.rel="noopener noreferrer";actions.append(site);
-   if(known.repo){const repo=el("a","product-action secondary","Repository");repo.href=known.repo;repo.target="_blank";repo.rel="noopener noreferrer";actions.append(repo);}
-  }else actions.append(el("span","product-link-pending","Product link not configured"));
+  if(admin){const count=memberships.filter(x=>x.product_id===product.id&&x.status==="active").length;stats.append(el("span","",count+" active team member"+(count===1?"":"s")));}
+  else{const own=memberships.find(x=>x.product_id===product.id);stats.append(el("span","",own?"Your access: "+nice(own.role):"No product access assigned"));}
+  const actions=el("div","product-directory-actions"),links=product.website_url||product.repository_url?product:fallbackLinks[product.slug]||{};
+  if(links.website_url){const site=el("a","product-action","Open product");site.href=links.website_url;site.target="_blank";site.rel="noopener noreferrer";actions.append(site);}
+  if(links.repository_url){const repoLink=el("a","product-action secondary","Repository");repoLink.href=links.repository_url;repoLink.target="_blank";repoLink.rel="noopener noreferrer";actions.append(repoLink);}
+  if(!actions.children.length)actions.append(el("span","product-link-pending","Links not configured"));
   card.append(top,stats,actions);return card;
  }));
+ if(!admin||!adminList)return;
+ if(!products.length){replace(adminList,[el("p","empty-state","Create the first product above.")]);return;}
+ replace(adminList,products.map(product=>{
+  const card=el("article","product-admin-card"),heading=el("div","product-admin-heading"),identity=el("div","product-admin-identity");
+  identity.append(el("strong","",product.name),el("small","",product.slug+" · "+(product.is_active?"Active":"Paused")));
+  heading.append(identity,el("span",product.is_active?"state-tag state-active":"state-tag",product.is_active?"Active":"Paused"));card.append(heading);
+  const edit=el("form","product-admin-edit");
+  const fields=[
+   ["name","Product name",product.name],["slug","Slug",product.slug],["description","Description",product.description||""],["website_url","Website URL",product.website_url||""],["repository_url","Repository URL",product.repository_url||""]
+  ];
+  fields.forEach(([name,label,value])=>{const wrap=el("label","",label),input=name==="description"?el("textarea"):el("input");input.name=name;input.value=value;input.maxLength=name==="description"?1000:name==="slug"?80:name==="name"?100:500;if(name==="website_url"||name==="repository_url")input.type="url";if(name==="slug")input.pattern="[a-z0-9-]+";wrap.append(input);edit.append(wrap);});
+  const activeLabel=el("label","product-active-toggle");const active=el("input");active.type="checkbox";active.name="is_active";active.checked=product.is_active;activeLabel.append(active,el("span","",product.is_active?"Product active":"Product paused"));edit.append(activeLabel);
+  const save=el("button","primary-button","Save product changes");save.type="submit";edit.append(save);
+  edit.addEventListener("submit",async event=>{
+   event.preventDefault();if(!isHQAdmin())return;
+   const data=Object.fromEntries(new FormData(edit).entries());data.is_active=active.checked;data.name=String(data.name||"").trim();data.slug=String(data.slug||"").trim();data.description=String(data.description||"").trim();data.website_url=String(data.website_url||"").trim()||null;data.repository_url=String(data.repository_url||"").trim()||null;
+   if(!/^[a-z0-9-]+$/.test(data.slug)){feedback(dashboardFeedback,"Slug must use lowercase letters, numbers and hyphens.","error");return;}
+   save.disabled=true;const result=await supabase.from("products").update(data).eq("id",product.id);save.disabled=false;
+   if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+   feedback(dashboardFeedback,"Product updated and recorded in the audit log.","success");await loadProducts();
+  });
+  card.append(edit);
+  const team=el("details","product-team-details"),summary=el("summary","","Manage product team");
+  const teamRows=memberships.filter(m=>m.product_id===product.id),teamList=el("div","product-team-list");
+  if(!teamRows.length)teamList.append(el("p","empty-state","No product members assigned yet."));
+  else teamRows.forEach(member=>{
+   const row=el("div","product-team-row"),copy=el("div","product-team-copy");
+   copy.append(el("strong","",names.get(member.user_id)||"NAIX member"),el("small","",nice(member.role)+" · "+nice(member.status)));
+   const controls=el("div","product-team-controls"),role=el("select"),status=el("select");
+   [["viewer","Viewer"],["moderator","Moderator"],["admin","Administrator"]].forEach(([v,l])=>role.add(new Option(l,v)));
+   [["active","Active"],["suspended","Suspended"]].forEach(([v,l])=>status.add(new Option(l,v)));
+   role.value=member.role;status.value=member.status;
+   const update=el("button","secondary-button","Update");update.type="button";update.addEventListener("click",async()=>{
+    if(!isHQAdmin())return;update.disabled=true;
+    const result=await supabase.from("product_memberships").update({role:role.value,status:status.value}).eq("id",member.id);
+    update.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+    feedback(dashboardFeedback,"Product access updated and recorded.","success");await loadProducts();
+   });
+   controls.append(role,status,update);row.append(copy,controls);teamList.append(row);
+  });
+  const assign=el("form","product-team-assign"),memberSelect=el("select");memberSelect.name="user_id";memberSelect.required=true;memberSelect.add(new Option("Choose an active HQ member",""));
+  activeMembers.forEach(m=>memberSelect.add(new Option(names.get(m.user_id)||"NAIX member",m.user_id)));
+  const roleSelect=el("select");roleSelect.name="role";[["viewer","Viewer"],["moderator","Moderator"],["admin","Administrator"]].forEach(([v,l])=>roleSelect.add(new Option(l,v)));
+  const add=el("button","secondary-button","Assign access");add.type="submit";assign.append(memberSelect,roleSelect,add);
+  assign.addEventListener("submit",async event=>{
+   event.preventDefault();if(!isHQAdmin())return;add.disabled=true;
+   const payload={product_id:product.id,user_id:memberSelect.value,role:roleSelect.value,status:"active"};
+   const result=await supabase.from("product_memberships").upsert(payload,{onConflict:"product_id,user_id"});
+   add.disabled=false;if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+   feedback(dashboardFeedback,"Product access assigned and recorded.","success");await loadProducts();
+  });
+  team.append(summary,teamList,assign);card.append(team);return card;
+ }));
 }
+$("#product-create-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!isHQAdmin())return;
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form).entries());
+ data.name=String(data.name||"").trim();data.slug=String(data.slug||"").trim();data.description=String(data.description||"").trim();data.website_url=String(data.website_url||"").trim()||null;data.repository_url=String(data.repository_url||"").trim()||null;
+ if(!/^[a-z0-9-]+$/.test(data.slug)){feedback(dashboardFeedback,"Slug must use lowercase letters, numbers and hyphens.","error");return;}
+ button.disabled=true;const result=await supabase.from("products").insert(data);button.disabled=false;
+ if(result.error){feedback(dashboardFeedback,result.error.message,"error");return;}
+ form.reset();feedback(dashboardFeedback,"Product registered and recorded in the audit log.","success");await loadProducts();
+});
 async function loadMembers(){
  const box=$("#member-list"),admin=["owner","admin"].includes(membership.role),owner=membership.role==="owner";
  replace(box,[el("p","empty-state","Loading employee records…")]);
