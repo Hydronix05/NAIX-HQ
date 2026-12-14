@@ -22,9 +22,9 @@ function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.h
 function setPage(page){
  document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
- const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],notifications:["Notifications","Updates and alerts for your account."]};
+ const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],products:["Products","The products and teams across NAIX Studio."],notifications:["Notifications","Updates and alerts for your account."]};
  $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
- closeMore();if(page==="members")loadMembers();if(page==="projects")loadProjects();if(page==="notifications")loadNotifications();
+ closeMore();if(page==="members")loadMembers();if(page==="projects")loadProjects();if(page==="products")loadProducts();if(page==="notifications")loadNotifications();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -53,6 +53,47 @@ async function loadOverview(){
  replace($("#overview-metrics"),metrics.map(([label,value])=>{const card=el("article","metric-card");card.append(el("span","metric-label",label),el("strong","metric-value",String(value)));return card;}));
  renderProducts(products.data||[]);renderActivity(activity.data||[]);
 }
+async function loadProducts(){
+ const box=$("#product-directory");replace(box,[el("p","empty-state","Loading product directory…")]);
+ const admin=["owner","admin"].includes(membership.role);
+ const [p,m,pr]=await Promise.all([
+  supabase.from("products").select("id,slug,name,description,is_active").order("name"),
+  admin
+   ? supabase.from("product_memberships").select("product_id,user_id,role,status").eq("status","active")
+   : supabase.from("product_memberships").select("product_id,role,status").eq("user_id",user.id).eq("status","active"),
+  supabase.from("projects").select("id,product_id")
+ ]);
+ const failed=[p,m,pr].find(x=>x.error);
+ if(failed){replace(box,[el("p","empty-state","The product directory could not be loaded.")]);feedback(dashboardFeedback,failed.error.message,"error");return;}
+ const products=p.data||[], memberships=m.data||[], projects=pr.data||[];
+ const links={
+  "cesc-hub":{site:"https://cesc-hub.vercel.app",repo:"https://github.com/Hydronix05/CESC-hub"},
+  "naixbox":{site:"https://naixbox.oneapp.dev",repo:"https://github.com/Hydronix05/NAIXBOX"}
+ };
+ if(!products.length){replace(box,[el("p","empty-state","No products have been registered yet.")]);return;}
+ replace(box,products.map(product=>{
+  const card=el("article","product-directory-card"),top=el("div","product-directory-top"),copy=el("div","product-directory-copy");
+  const mark=el("span","product-directory-mark",product.name.slice(0,1).toUpperCase());
+  copy.append(el("strong","",product.name),el("p","",product.description||"NAIX Studio product"));
+  top.append(mark,copy,el("span",product.is_active?"state-tag state-active":"state-tag",product.is_active?"Active":"Paused"));
+  const stats=el("div","product-directory-stats");
+  const projectCount=projects.filter(x=>x.product_id===product.id).length;
+  stats.append(el("span","",projectCount+" accessible project"+(projectCount===1?"":"s")));
+  if(admin){
+   const count=memberships.filter(x=>x.product_id===product.id).length;
+   stats.append(el("span","",count+" active team member"+(count===1?"":"s")));
+  }else{
+   const own=memberships.find(x=>x.product_id===product.id);
+   stats.append(el("span","",own?"Your access: "+nice(own.role):"No product access assigned"));
+  }
+  const actions=el("div","product-directory-actions"),known=links[product.slug];
+  if(known){
+   const site=el("a","product-action","Open product");site.href=known.site;site.target="_blank";site.rel="noopener noreferrer";actions.append(site);
+   if(known.repo){const repo=el("a","product-action secondary","Repository");repo.href=known.repo;repo.target="_blank";repo.rel="noopener noreferrer";actions.append(repo);}
+  }else actions.append(el("span","product-link-pending","Product link not configured"));
+  card.append(top,stats,actions);return card;
+ }));
+}
 async function loadMembers(){
  const box=$("#member-list");replace(box,[el("p","empty-state","Loading members…")]);
  const p=await supabase.from("profiles").select("id,display_name,bio,skills,created_at").order("display_name");
@@ -70,7 +111,7 @@ async function loadMembers(){
 }
 async function loadProjects(){
  const box=$("#project-list");replace(box,[el("p","empty-state","Loading projects…")]);
- const r=await supabase.from("projects").select("id,title,description,project_type,status,completion_percent,updated_at").order("updated_at",{ascending:false});
+ const r=await supabase.from("projects").select("id,title,description,project_type,status,completion_percent,updated_at,product_id,products(name)").order("updated_at",{ascending:false});
  if(r.error){replace(box,[el("p","empty-state","Projects could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
  if(!r.data?.length){replace(box,[el("p","empty-state","No projects are visible to your account yet.")]);return;}
  replace(box,r.data.map(p=>{
