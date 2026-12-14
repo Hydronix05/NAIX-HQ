@@ -70,21 +70,34 @@ alter table public.hq_department_members enable row level security;
 alter table public.hq_events enable row level security;
 alter table public.hq_event_attendees enable row level security;
 
+drop policy if exists hq_departments_read_active on public.hq_departments;
 create policy hq_departments_read_active on public.hq_departments for select to authenticated using ((select private.is_hq_member()));
+drop policy if exists hq_departments_create_admin on public.hq_departments;
 create policy hq_departments_create_admin on public.hq_departments for insert to authenticated with check ((select private.is_hq_admin()) and created_by=(select auth.uid()));
+drop policy if exists hq_departments_update_admin on public.hq_departments;
 create policy hq_departments_update_admin on public.hq_departments for update to authenticated using ((select private.is_hq_admin())) with check ((select private.is_hq_admin()));
+drop policy if exists hq_departments_delete_admin on public.hq_departments;
 create policy hq_departments_delete_admin on public.hq_departments for delete to authenticated using ((select private.is_hq_admin()));
 
+drop policy if exists hq_department_members_read_active on public.hq_department_members;
 create policy hq_department_members_read_active on public.hq_department_members for select to authenticated using ((select private.is_hq_member()));
+drop policy if exists hq_department_members_manage_admin on public.hq_department_members;
 create policy hq_department_members_manage_admin on public.hq_department_members for all to authenticated using ((select private.is_hq_admin())) with check ((select private.is_hq_admin()) and added_by=(select auth.uid()));
 
+drop policy if exists hq_events_read_active on public.hq_events;
 create policy hq_events_read_active on public.hq_events for select to authenticated using ((select private.is_hq_member()));
+drop policy if exists hq_events_create_member on public.hq_events;
 create policy hq_events_create_member on public.hq_events for insert to authenticated with check ((select private.is_hq_member()) and created_by=(select auth.uid()));
+drop policy if exists hq_events_update_owner_admin on public.hq_events;
 create policy hq_events_update_owner_admin on public.hq_events for update to authenticated using (created_by=(select auth.uid()) or (select private.is_hq_admin())) with check (created_by=(select auth.uid()) or (select private.is_hq_admin()));
+drop policy if exists hq_events_delete_owner_admin on public.hq_events;
 create policy hq_events_delete_owner_admin on public.hq_events for delete to authenticated using (created_by=(select auth.uid()) or (select private.is_hq_admin()));
 
+drop policy if exists hq_event_attendees_read_active on public.hq_event_attendees;
 create policy hq_event_attendees_read_active on public.hq_event_attendees for select to authenticated using ((select private.is_hq_member()));
+drop policy if exists hq_event_attendees_rsvp_self on public.hq_event_attendees;
 create policy hq_event_attendees_rsvp_self on public.hq_event_attendees for insert to authenticated with check (user_id=(select auth.uid()) and (select private.is_hq_member()));
+drop policy if exists hq_event_attendees_update_self on public.hq_event_attendees;
 create policy hq_event_attendees_update_self on public.hq_event_attendees for update to authenticated using (user_id=(select auth.uid()) and (select private.is_hq_member())) with check (user_id=(select auth.uid()) and (select private.is_hq_member()));
 
 grant usage on schema public to authenticated;
