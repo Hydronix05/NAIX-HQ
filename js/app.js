@@ -157,7 +157,7 @@ async function openProject(project){
  $("#task-create-form").hidden=!canEdit;
  $("#project-comment-form").hidden=!(admin||permission==="owner"||["commenter","editor"].includes(permission));
  panel.scrollIntoView({behavior:"smooth",block:"start"});
- await Promise.all([loadProjectResources(project.id),loadProjectTeam(project.id),loadProjectComments(project.id),loadCollaboratorChoices(project.id),loadProjectTasks(project.id)]);
+ await Promise.all([loadProjectResources(project.id),loadProjectTeam(project.id),loadProjectComments(project.id),loadCollaboratorChoices(project.id),loadProjectTasks(project.id),loadProjectMilestones(project.id),loadProjectVersions(project.id)]);
 }
 async function loadProjectTasks(projectId){
  const box=$("#project-tasks");replace(box,[el("p","empty-state","Loading tasks…")]);
@@ -198,6 +198,51 @@ $("#task-create-form").addEventListener("submit",async e=>{
  button.disabled=false;
  if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
  form.reset();feedback(dashboardFeedback,"Task added.","success");await loadProjectTasks(id);await loadProjects();
+});
+
+async function loadProjectMilestones(id){
+ const box=$("#project-milestones");replace(box,[el("p","empty-state","Loading milestones…")]);
+ const r=await supabase.from("project_milestones").select("id,title,description,status,due_at,created_at").eq("project_id",id).order("due_at",{ascending:true,nullsFirst:false}).order("created_at",{ascending:false});
+ if(r.error){replace(box,[el("p","empty-state","Milestones could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ const rows=r.data||[],done=rows.filter(x=>x.status==="completed").length;
+ $("#milestone-progress-label").textContent=rows.length?done+" of "+rows.length+" milestones completed":"No milestones yet";
+ $("#milestone-progress-fill").style.width=rows.length?(done/rows.length*100)+"%":"0%";
+ if(!rows.length){replace(box,[el("p","empty-state","No milestones yet. Add a project milestone below.")]);return;}
+ const canEdit=$("#project-detail").dataset.canEdit==="true";
+ replace(box,rows.map(m=>{
+  const card=el("article","history-item"),copy=el("div","history-copy"),meta=el("div","history-meta");
+  copy.append(el("strong","",m.title),el("p","",m.description||""));
+  meta.append(el("small","",m.due_at?"Due "+date(m.due_at):"No due date"));
+  const status=el("select","history-status");[["not_started","Not started"],["in_progress","In progress"],["completed","Completed"],["blocked","Blocked"]].forEach(([v,l])=>status.add(new Option(l,v)));
+  status.value=m.status;status.disabled=!canEdit;
+  status.addEventListener("change",async()=>{status.disabled=true;const u=await supabase.from("project_milestones").update({status:status.value}).eq("id",m.id);if(u.error){status.value=m.status;feedback(dashboardFeedback,u.error.message,"error");}else{m.status=status.value;feedback(dashboardFeedback,"Milestone updated.","success");await loadProjectMilestones(id);}status.disabled=!canEdit;});
+  meta.append(status);card.append(copy,meta);return card;
+ }));
+}
+async function loadProjectVersions(id){
+ const box=$("#project-versions");replace(box,[el("p","empty-state","Loading version history…")]);
+ const r=await supabase.from("project_versions").select("id,version_number,title,release_notes,released_at,created_at,created_by").eq("project_id",id).order("released_at",{ascending:false}).order("created_at",{ascending:false});
+ if(r.error){replace(box,[el("p","empty-state","Version history could not be loaded.")]);feedback(dashboardFeedback,r.error.message,"error");return;}
+ if(!r.data?.length){replace(box,[el("p","empty-state","No versions recorded yet.")]);return;}
+ const ids=[...new Set(r.data.map(x=>x.created_by))],profiles=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[]};
+ const names=new Map((profiles.data||[]).map(x=>[x.id,x.display_name]));
+ replace(box,r.data.map(v=>{const card=el("article","history-item"),copy=el("div","history-copy"),meta=el("div","history-meta");copy.append(el("strong","","v"+v.version_number+" · "+v.title),el("p","",v.release_notes||"No release notes."));meta.append(el("small","", "Released "+date(v.released_at)+" · "+(names.get(v.created_by)||"NAIX member")));card.append(copy,meta);return card;}));
+}
+$("#milestone-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,data=new FormData(form),title=String(data.get("title")||"").trim();if(!title)return;
+ const due=String(data.get("due_at")||"");
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ const r=await supabase.from("project_milestones").insert({project_id:id,title,description:String(data.get("description")||"").trim(),due_at:due||null,created_by:user.id});
+ button.disabled=false;if(r.error){feedback(dashboardFeedback,r.error.message,"error");return;}
+ form.reset();feedback(dashboardFeedback,"Milestone added.","success");await loadProjectMilestones(id);
+});
+$("#version-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=$("#project-detail").dataset.projectId,data=new FormData(form),version=String(data.get("version_number")||"").trim(),title=String(data.get("title")||"").trim();if(!version||!title)return;
+ const released=String(data.get("released_at")||"");
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ const r=await supabase.from("project_versions").insert({project_id:id,version_number:version,title,release_notes:String(data.get("release_notes")||"").trim(),released_at:released||new Date().toISOString().slice(0,10),created_by:user.id});
+ button.disabled=false;if(r.error){feedback(dashboardFeedback,r.error.message.includes("project_versions_project_id_version_number_key")?"That version number already exists for this project.":r.error.message,"error");return;}
+ form.reset();feedback(dashboardFeedback,"Version recorded.","success");await loadProjectVersions(id);
 });
 async function loadProjectResources(id){
  const box=$("#project-resources");replace(box,[el("p","empty-state","Loading resources…")]);
