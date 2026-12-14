@@ -179,3 +179,27 @@ body{display:block;overflow-x:hidden;padding-bottom:0;background:var(--bg);font-
 .product-action.secondary{border-color:var(--border);background:transparent}
 .product-link-pending{color:var(--muted);font-size:10px}
 @media(max-width:560px){.product-directory{grid-template-columns:1fr}}
+
+/* Phase 06 — project collaboration and resources */
+.project-detail-card{margin-top:16px;scroll-margin-top:20px}
+.project-detail-meta{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 18px}
+.project-work-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.project-work-grid section,.project-discussion{min-width:0;padding:15px;border:1px solid var(--border);border-radius:11px;background:var(--surface-raised)}
+.project-work-grid h3,.project-discussion h3{margin:0 0 12px;font-size:13px}
+.project-resource-list,.project-team-list,.project-comment-list{display:grid;gap:8px}
+.project-resource-row,.project-team-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.project-resource-row a{min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:12px}
+.project-resource-row small{color:var(--muted);font-size:10px;white-space:nowrap}
+.project-team-row strong{font-size:12px}
+.project-inline-form{display:grid;gap:8px;margin-top:14px}
+.project-inline-form input,.project-inline-form select,.project-comment-form textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.project-inline-form button,.project-comment-form button,.project-open-button{padding:9px 12px;border:1px solid var(--neon);border-radius:8px;background:var(--accent-soft);color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+.project-open-button{margin-top:12px}
+.form-hint{color:var(--muted);font-size:10px;line-height:1.5}
+.project-discussion{margin-top:18px}
+.project-comment{padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.project-comment-head{display:flex;justify-content:space-between;gap:10px}
+.project-comment-head strong{font-size:11px}.project-comment-head small{color:var(--muted);font-size:10px}
+.project-comment p{margin:8px 0 0;color:var(--text);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.project-comment-form{display:grid;gap:8px;margin-top:12px}
+@media(max-width:700px){.project-work-grid{grid-template-columns:1fr}}
