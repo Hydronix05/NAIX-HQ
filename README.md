@@ -97,3 +97,13 @@ Project creation and task management are already present in the current applicat
 - No GPS, background location, screenshots, or continuous monitoring is collected.
 - Attendance table uses RLS, narrow column grants, and server-side validation; realtime refreshes the attendance screen.
 - See [Phase 12 documentation](docs/PHASE_12_ATTENDANCE.md).
+
+## Phase 13 — XP and Performance System
+- Reuses the existing append-only XP ledger and activity records; no parallel points table.
+- Adds an XP & Performance workspace with personal lifetime XP, current-month XP, assigned-task completion totals and the latest 100 ledger entries.
+- HQ owner/admin can review an active-member contribution summary, XP totals and assigned-task completion counts.
+- Automatically awards 10 XP when an assigned task changes into completed status.
+- A partial unique index makes the task-completion award idempotent: one award per task, even if its status later changes and is completed again.
+- XP ledger remains read-only to authenticated clients; the award trigger writes through a private, non-callable function.
+- XP is recognition only; it has no cash value, transfer, purchase or salary effect.
+- See [Phase 13 documentation](docs/PHASE_13_XP_PERFORMANCE.md).
