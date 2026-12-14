@@ -56,3 +56,13 @@ Project creation and task management are already present in the current applicat
 - Messages use Supabase Realtime Postgres Changes for live refresh and remain stored in PostgreSQL.
 - All communication tables have Row Level Security enabled; no service-role key is used in the browser.
 - See [Phase 08 documentation](docs/PHASE_08_INTERNAL_COMMUNICATION.md).
+
+
+## Phase 09 — Notifications & Dashboard
+- Expands the overview with project, task, overdue-task, completed-task, product, unread-notification, and active-member metrics.
+- Adds workspace shortcuts and a recent activity feed.
+- Adds notification filters, individual mark-as-read, and mark-all-as-read.
+- Adds live notification badge/feed refresh through Supabase Realtime.
+- Database triggers create notifications for task assignments, project collaboration, direct messages, project comments, and HQ announcements.
+- Notifications remain user-scoped through existing RLS; trigger functions live in the private schema and are not executable by client roles.
+- See [Phase 09 documentation](docs/PHASE_09_NOTIFICATIONS_DASHBOARD.md).
