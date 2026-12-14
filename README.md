@@ -127,3 +127,13 @@ Project creation and task management are already present in the current applicat
 - Adds `hq_settings` and `hq_admin_audit` with RLS, admin-only reads and owner-only settings updates.
 - Tightens `admin_update_hq_membership` to reject missing/invalid actors, preserve the owner account and prevent admins from changing administrative roles.
 - See [Phase 15 documentation](docs/PHASE_15_HQ_ADMINISTRATION.md).
+
+## Phase 16 — Product Administration
+- Adds an owner/admin-only Product Administration area inside the existing Products page.
+- Create products with unique slug, name, description and optional website/repository URLs.
+- Edit product details and activate/pause products; product deletion is intentionally unavailable to preserve project and membership history.
+- Assign active HQ members to products as Viewer, Moderator or Administrator; update role and suspend/reactivate access.
+- Adds optional `website_url` and `repository_url` columns to `products`, with HTTP(S) validation.
+- Product create/update is restricted by RLS to active HQ owners/admins. Existing product membership policies remain product-scoped; active HQ membership is enforced by a database trigger.
+- Product create/update and team assignment/updates are recorded in `hq_admin_audit`.
+- See [Phase 16 documentation](docs/PHASE_16_PRODUCT_ADMINISTRATION.md).
