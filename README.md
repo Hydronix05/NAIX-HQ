@@ -22,3 +22,8 @@ Never put a Supabase secret/service-role key in browser code, GitHub, or Vercel 
 Email/password sign-up and sign-in are available. New signups receive a pending HQ membership and must be approved by an administrator. Existing owner/admin memberships are not modified by the signup trigger.
 
 See `docs/PHASE_02_DATABASE.md`, `docs/PHASE_03_AUTH.md`, and `docs/ARCHITECTURE.md`.
+
+
+## Phase 04 — HQ Dashboard
+
+The authenticated dashboard includes overview metrics, product portfolio, member directory, accessible projects, personal notifications, and responsive role-aware navigation. See [Phase 04 documentation](docs/PHASE_04_DASHBOARD.md).
