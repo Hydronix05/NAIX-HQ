@@ -116,7 +116,7 @@ async function loadProjects(){
  if(!r.data?.length){replace(box,[el("p","empty-state","No projects are visible to your account yet.")]);return;}
  replace(box,r.data.map(p=>{
   const card=el("article","project-card"),top=el("div","project-card-top"),copy=el("div","project-copy");
-  copy.append(el("strong","",p.title),el("small","",nice(p.project_type)+" · Updated "+date(p.updated_at)));top.append(copy,el("span","state-tag",nice(p.status)));card.append(top);
+  copy.append(el("strong","",p.title),el("small","",nice(p.project_type)+" · "+(p.products?.name||"Unassigned product")+" · Updated "+date(p.updated_at)));top.append(copy,el("span","state-tag",nice(p.status)));card.append(top);
   if(p.description)card.append(el("p","project-description",p.description));
   const track=el("div","progress-track"),fill=el("span","progress-fill");fill.style.width=Math.max(0,Math.min(100,Number(p.completion_percent)||0))+"%";track.append(fill);
   const foot=el("div","project-progress-label");foot.append(el("span","","Completion"),el("strong","",Math.round(Number(p.completion_percent)||0)+"%"));card.append(track,foot);return card;
