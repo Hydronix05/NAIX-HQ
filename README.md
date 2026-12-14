@@ -47,3 +47,12 @@ Project creation and task management are already present in the current applicat
 - Adds project version records with unique per-project version numbers, release dates, titles, and release notes.
 - Milestone and version data follow existing project access and project-management RLS rules.
 - See [Phase 07 documentation](docs/PHASE_07_PROJECT_TASKS.md).
+
+
+## Phase 08 — Internal Communication
+- Adds private HQ team channels and direct conversations between active HQ members.
+- Seeds General and Announcements channels. Only HQ owners/admins can post announcements or create channels.
+- Direct conversations are restricted to their two participants; both accounts must be active to start a conversation or send a message.
+- Messages use Supabase Realtime Postgres Changes for live refresh and remain stored in PostgreSQL.
+- All communication tables have Row Level Security enabled; no service-role key is used in the browser.
+- See [Phase 08 documentation](docs/PHASE_08_INTERNAL_COMMUNICATION.md).
