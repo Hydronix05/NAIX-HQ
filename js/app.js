@@ -4,6 +4,10 @@ let supabase, isSignUp = false, busy = false, user = null, membership = null, un
 const authView=$("#auth-view"), workspaceView=$("#workspace-view"), welcomeView=$("#welcome-view"), dashboard=$("#dashboard-view"), footer=$("#public-footer");
 const authForm=$("#auth-form"), authSubmit=$("#auth-submit"), authName=$("#display-name"), authEmail=$("#auth-email"), authPassword=$("#auth-password"), authFeedback=$("#auth-feedback");
 const dashboardFeedback=$("#dashboard-feedback");
+let moreOpen=false;
+function closeMore(){moreOpen=false;const p=$("#downbar-more"),o=$("#downbar-overlay");if(p)p.classList.remove("open");if(o)o.classList.remove("show");}
+function openMore(){moreOpen=true;const p=$("#downbar-more"),o=$("#downbar-overlay");if(p)p.classList.add("open");if(o)o.classList.add("show");}
+function initShell(){const side=$("#sidebar");if(localStorage.getItem("naix-hq-sidebar-expanded")==="true")side?.classList.add("expanded");document.documentElement.dataset.theme=localStorage.getItem("naix-hq-theme")==="light"?"light":"dark";$("#theme-toggle")?.addEventListener("click",()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";document.documentElement.dataset.theme=t;localStorage.setItem("naix-hq-theme",t);});$("#sidebar-toggle")?.addEventListener("click",()=>{side.classList.toggle("expanded");localStorage.setItem("naix-hq-sidebar-expanded",side.classList.contains("expanded")?"true":"false");});$("#profile-toggle")?.addEventListener("click",()=>{$("#profile-dropdown").hidden=!$("#profile-dropdown").hidden;});$("#header-notifications")?.addEventListener("click",()=>setPage("notifications"));$("#more-toggle")?.addEventListener("click",()=>moreOpen?closeMore():openMore());$("#more-handle")?.addEventListener("click",closeMore);$("#downbar-overlay")?.addEventListener("click",closeMore);$("#more-sign-out")?.addEventListener("click",signOut);document.querySelectorAll(".downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeMore();$("#profile-dropdown").hidden=true;}});}
 function status(state, heading, detail){$("#status-panel").dataset.state=state;$("#status-title").textContent=heading;$("#status-message").textContent=detail;}
 function feedback(el,msg,kind){el.textContent=msg||"";el.dataset.kind=kind||"info";el.hidden=!msg;}
 function showAuth(){welcomeView.hidden=false;authView.hidden=false;workspaceView.hidden=true;dashboard.hidden=true;footer.hidden=false;}
@@ -14,13 +18,13 @@ function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=
 function replace(target,items){target.replaceChildren(...items);}
 function date(value){return value?new Intl.DateTimeFormat(undefined,{dateStyle:"medium"}).format(new Date(value)):"—";}
 function nice(value){return String(value||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());}
-function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.hidden=!unread;}
+function unreadBadge(){const b=$("#nav-unread");b.textContent=String(unread);b.hidden=!unread;for(const x of [$("#header-unread"),$("#downbar-unread")])if(x){x.textContent=unread>99?"99+":String(unread);x.hidden=!unread;}}
 function setPage(page){
- document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ document.querySelectorAll(".nav-link,.downbar-item[data-page],.downbar-more-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page-content").forEach(s=>s.hidden=s.id!=="page-"+page);
  const labels={overview:["Overview","Your workspace at a glance."],members:["Members","The people behind NAIX Studio."],projects:["Projects","A view of the work across NAIX."],notifications:["Notifications","Updates and alerts for your account."]};
- $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];
- if(page==="members")loadMembers();if(page==="projects")loadProjects();if(page==="notifications")loadNotifications();
+ $("#dashboard-title").textContent=labels[page][0];$("#dashboard-subtitle").textContent=labels[page][1];$("#header-page-title").textContent=labels[page][0];
+ closeMore();if(page==="members")loadMembers();if(page==="projects")loadProjects();if(page==="notifications")loadNotifications();
 }
 function renderProducts(rows){
  const box=$("#overview-products");
@@ -103,7 +107,7 @@ async function loadMember(account){
  const name=p.data?.display_name&&p.data.display_name!=="New member"?p.data.display_name:(account.user_metadata?.display_name||account.email?.split("@")[0]||"NAIX member");
  $("#member-name").textContent=name;$("#member-role").textContent=membership.role;$("#member-status").textContent=membership.status;
  if(membership.status!=="active"){showAccount();$("#workspace-heading").textContent=membership.status==="suspended"?"Access suspended":"Access pending";$("#workspace-message").textContent=membership.status==="suspended"?"Your HQ access is currently suspended. Contact the HQ owner if you believe this is a mistake.":"Your account was created successfully. An HQ administrator must approve your membership.";status("pending","Account verified",membership.status==="suspended"?"Your membership is suspended.":"Your membership is awaiting approval.");return;}
- $("#sidebar-role").textContent=membership.role.toUpperCase();$("#sidebar-name").textContent=name;$("#sidebar-email").textContent=account.email||"";
+ $("#sidebar-role").textContent=membership.role.toUpperCase();$("#sidebar-name").textContent=name;$("#sidebar-email").textContent=account.email||"";$("#header-name").textContent=name;$("#header-avatar").textContent=(name[0]||"N").toUpperCase();$("#dropdown-name").textContent=name;$("#dropdown-email").textContent=account.email||"";$("#dropdown-role").textContent=membership.role.toUpperCase()+" · ACTIVE";
  status("ready","Membership active","Your account is authenticated and your HQ access is active.");showDashboard();await loadOverview();setPage("overview");
 }
 async function signOut(){
@@ -132,4 +136,4 @@ async function start(){
   supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"){user=null;membership=null;showAuth();status("setup","Signed out","Sign in to continue to NAIX HQ.");}else if(event==="SIGNED_IN"&&s?.user)queueMicrotask(()=>loadMember(s.user));});
  }catch(error){showAuth();status("error","Setup could not finish",error.message||"Check your connection and refresh.");feedback(authFeedback,"NAIX HQ could not connect to Supabase. Please try again later.","error");}
 }
-updateMode();start();
+updateMode();initShell();start();
