@@ -3,7 +3,7 @@
 NAIX HQ is the private online workspace for NAIX Studio members.
 
 ## Development status
-Phases 01–07 are implemented to varying levels; see the phase documentation for verification limits.
+Phases 01–09 are implemented to varying levels; see the phase documentation for verification limits.
 
 ## Technology
 - HTML, CSS and vanilla JavaScript
