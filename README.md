@@ -27,3 +27,11 @@ See `docs/PHASE_02_DATABASE.md`, `docs/PHASE_03_AUTH.md`, and `docs/ARCHITECTURE
 ## Phase 04 — HQ Dashboard
 
 The authenticated dashboard includes overview metrics, product portfolio, member directory, accessible projects, personal notifications, and responsive role-aware navigation. See [Phase 04 documentation](docs/PHASE_04_DASHBOARD.md).
+
+
+## Phase 05 — Product Connections & Ecosystem
+- Added a dedicated product directory for the NAIX portfolio.
+- Shows active status, accessible project counts, and product-level membership information according to the signed-in user's permissions.
+- Adds known product and repository links for CESC Hub and NAIXBOX. Other product links remain unconfigured until their canonical URLs are confirmed.
+- Project cards now identify their linked product where one is assigned.
+- No new database tables, policies, grants, or privileged credentials were added.
