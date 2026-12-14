@@ -131,6 +131,12 @@ async function openProject(project){
  $("#project-detail-title").textContent=project.title;$("#project-detail-description").textContent=project.description||"No description provided.";
  replace($("#project-detail-meta"),[el("span","state-tag",nice(project.status)),el("span","state-tag",nice(project.project_type)),el("span","state-tag",Math.round(Number(project.completion_percent)||0)+"% complete")]);
  panel.dataset.projectId=project.id;
+ const admin=["owner","admin"].includes(membership.role),isOwner=project.owner_id===user.id;
+ const own=await supabase.from("project_members").select("permission_level").eq("project_id",project.id).eq("user_id",user.id).maybeSingle();
+ if(own.error)feedback(dashboardFeedback,own.error.message,"error");
+ const permission=own.data?.permission_level||"viewer";
+ $("#resource-form").hidden=!(admin||isOwner||permission==="editor");
+ $("#project-comment-form").hidden=!(admin||isOwner||["commenter","editor"].includes(permission));
  panel.scrollIntoView({behavior:"smooth",block:"start"});
  await Promise.all([loadProjectResources(project.id),loadProjectTeam(project.id),loadProjectComments(project.id),loadCollaboratorChoices(project.id)]);
 }
